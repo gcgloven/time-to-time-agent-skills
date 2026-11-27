@@ -28,7 +28,25 @@ Three rules make it last:
 | KaTeX 0.16 | Typesetting `$...$` and `$$...$$` | When a page has math | Loaded from jsDelivr by default; set `"katex"` in wiki.json to a vendored copy for offline reading |
 | Chrome or Chromium | Archify's browser check, screenshot review | Optional | Set `ARCHIFY_CHROME`; Playwright for scripted screenshots |
 
-Install skills with your skills manager, for example `npx skills add Nutlope/hallmark`. Read each tool's own SKILL.md before using it; this skill says when to use them, not how they work inside.
+### Dependency preflight (before starting the wiki)
+
+Installing this skill with the skills CLI does not automatically install other skills. On first invocation, and whenever the environment changes, the agent must:
+
+1. Check Python ≥ 3.10 and Git; check Node.js ≥ 18 for diagram and lint tooling. The current skills CLI may require a newer Node version; check its requirements if installation is needed.
+2. Determine the intended agent and installation scope (project-local by default). Look for existing Archify and Hallmark installations in that agent's supported skill directories, including global installations, and check their version and required scripts. Do not reinstall working dependencies.
+3. If a required dependency is missing or outdated, present the official source, requested scope and install command. If the user has authorized dependency installation, run the relevant commands from the target project root; otherwise ask before installing third-party code. Do not silently change globally installed skills, elevate privileges, or bypass unavailable network access. Read each installed dependency's own SKILL.md before using it.
+
+For Codex, the project-local commands are:
+
+```sh
+npx -y skills@latest add https://archify.si --skill archify --agent codex --copy --yes
+npx -y skills@latest add Nutlope/hallmark --skill hallmark --agent codex --yes
+```
+
+For another supported agent, replace `codex` with its CLI agent identifier. Add `--global` only when the user requests user-wide installation. Official sources: [Archify](https://archify.si/) and [Hallmark](https://github.com/Nutlope/hallmark).
+
+4. Verify the installed Archify `bin/archify.mjs` (or a valid `ARCHIFY_BIN` override) and Hallmark `scripts/sloplint.mjs` actually exist and are usable; do not equate a successful install command with a successful dependency check. Ensure Archify is at least 3.2 and Hallmark is 2.x as specified above. Report any missing or incompatible dependency.
+5. If Archify is unavailable, proceed with text-only pages when appropriate and explicitly omit figures; if Hallmark is unavailable, preserve the bundled theme and report that Hallmark lint was not run. Never claim full validation when a required check could not be performed. If a diagram is essential, pause that part until its dependency is available.
 
 ## Workflow
 

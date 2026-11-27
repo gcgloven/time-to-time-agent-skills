@@ -10,6 +10,18 @@ npx skills add gcgloven/time-to-time-agent-skills --skill living-code-wiki
 
 For Codex, append `-a codex`, or copy the entire `skills/living-code-wiki/` folder into `.agents/skills/` in your project.
 
+### Install with dependencies (Codex)
+
+Run these from the target project directory to install the skill and its companion skills together, at project scope:
+
+```sh
+npx -y skills@latest add gcgloven/time-to-time-agent-skills --skill living-code-wiki --agent codex --yes
+npx -y skills@latest add https://archify.si --skill archify --agent codex --copy --yes
+npx -y skills@latest add Nutlope/hallmark --skill hallmark --agent codex --yes
+```
+
+Or ask your agent: **"Install living-code-wiki with its Archify and Hallmark dependencies in this project, verify their versions and scripts, and report anything missing."** The skill now includes a dependency preflight; the agent checks what is already installed before taking action. Installation of companion skills is separate from installation of Python, Git, Node.js and any browser runtime. Review third-party sources before installation. See [Archify](https://archify.si/) and [Hallmark](https://github.com/Nutlope/hallmark).
+
 ## Requirements
 
 - Python 3.10+ and Git for the standard-library builder.
