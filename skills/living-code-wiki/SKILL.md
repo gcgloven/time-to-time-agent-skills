@@ -1,6 +1,6 @@
 ---
 name: living-code-wiki
-description: Turn a codebase into a human-readable engineering wiki: architecture, the order of one unit of work, what runs in parallel, design rules, equations and their assumptions, and variable-based performance comparisons, with every claim pinned to the code and flagged when that code changes. Use when asked to explain, document or review how a codebase works for people, to build or refresh a code-linked overview or wiki, or to write up benchmark and speed comparisons from code and measurements.
+description: "Turn a codebase into a human-readable engineering wiki: architecture, the order of one unit of work, what runs in parallel, design rules, equations and their assumptions, and variable-based performance comparisons, with every claim pinned to the code and flagged when that code changes. Use when asked to explain, document or review how a codebase works for people, to build or refresh a code-linked overview or wiki, or to write up benchmark and speed comparisons from code and measurements."
 ---
 
 # Living code wiki
