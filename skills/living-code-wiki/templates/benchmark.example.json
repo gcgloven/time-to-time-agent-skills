@@ -1,0 +1,40 @@
+{
+  "schema": "livewiki-benchmark/1",
+  "title": "[[example data: replace with a frozen campaign from your harness]]",
+  "captured": "2026-01-15T10:00:00+00:00",
+  "commit": "0000000000000000000000000000000000000000",
+  "metric": {
+    "id": "throughput",
+    "label": "Items per second",
+    "unit": "items/s",
+    "better": "higher",
+    "definition": "Items completed in the measured window divided by its wall-clock seconds."
+  },
+  "variables": [
+    {"id": "backend", "label": "Backend", "values": ["cpu", "gpu"], "labels": {"cpu": "CPU reference", "gpu": "GPU kernels"}},
+    {"id": "size", "label": "Problem size", "values": [1000, 10000], "unit": "items"},
+    {"id": "output", "label": "Output", "values": ["inline", "thread"], "labels": {"inline": "inline writes", "thread": "writer thread"}}
+  ],
+  "protocol": {"trials": "3 per case, alternating case order", "warm_up": "30 s discarded", "measured": "120 s window"},
+  "environment": {"hardware": "example: 16-core CPU, one discrete GPU", "software": "example: Python 3.12, driver 550"},
+  "targets": [{"label": "Release target", "value": 50000}],
+  "stage_unit": "s per measured window",
+  "stages": [
+    {"id": "prepare", "label": "Prepare inputs", "group": "Main thread"},
+    {"id": "compute", "label": "Compute", "group": "Device"},
+    {"id": "observe", "label": "Observe results", "group": "Main thread"},
+    {"id": "publish", "label": "Publish output", "group": "Output"}
+  ],
+  "cases": [
+    {"id": "cpu-1k-inline", "variables": {"backend": "cpu", "size": 1000, "output": "inline"}, "trials": [8200, 8350, 8100],
+     "stages": {"prepare": 9.1, "compute": 71.0, "observe": 22.4, "publish": 17.5}},
+    {"id": "gpu-1k-inline", "variables": {"backend": "gpu", "size": 1000, "output": "inline"}, "trials": [21000, 21400, 20800],
+     "stages": {"prepare": 18.2, "compute": 9.6, "observe": 44.9, "publish": 47.3}},
+    {"id": "cpu-10k-inline", "variables": {"backend": "cpu", "size": 10000, "output": "inline"}, "trials": [6100, 6000, 6250],
+     "stages": {"prepare": 7.4, "compute": 88.0, "observe": 14.1, "publish": 10.5}},
+    {"id": "gpu-10k-inline", "variables": {"backend": "gpu", "size": 10000, "output": "inline"}, "trials": [30500, 31200, 30100],
+     "stages": {"prepare": 15.8, "compute": 6.1, "observe": 48.3, "publish": 49.8}},
+    {"id": "gpu-10k-thread", "variables": {"backend": "gpu", "size": 10000, "output": "thread"}, "trials": [34800, 35300, 34600],
+     "stages": {"prepare": 17.0, "compute": 6.8, "observe": 53.9, "publish": 42.3}}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {"title": "One step through the compute stage", "locale": "en", "quality_profile": "showcase"},
+  "participants": [
+    {"id": "driver", "type": "backend", "label": "Driver", "sublabel": "Main thread",
+     "sources": [{"sym": "package.driver:Driver.step"}]},
+    {"id": "host", "type": "backend", "label": "Compute host side", "sublabel": "Main thread",
+     "sources": [{"sym": "package.compute:Compute.prepare"}]},
+    {"id": "device", "type": "backend", "label": "Device", "sublabel": "One thread per item",
+     "sources": [{"span": "native/kernels.cu#__global__ void step_kernel"}]}
+  ],
+  "messages": [
+    {"id": "m1", "from": "driver", "to": "host", "y": 160, "label": "prepare(inputs)", "variant": "emphasis",
+     "note": "Refuses a step that is not exactly one step ahead."},
+    {"id": "m2", "from": "host", "to": "device", "y": 248, "label": "Upload changed inputs"},
+    {"id": "m3", "from": "host", "to": "device", "y": 336, "label": "launch(step_kernel)", "variant": "emphasis",
+     "note": "Every item advances at once."},
+    {"id": "m4", "from": "host", "to": "device", "y": 424, "label": "synchronize()", "variant": "emphasis",
+     "note": "The fence: the main thread waits until the device finishes."},
+    {"id": "m5", "from": "device", "to": "host", "y": 512, "label": "Results on the host", "variant": "return"},
+    {"id": "m6", "from": "host", "to": "driver", "y": 600, "label": "Completed state", "variant": "return"}
+  ],
+  "cards": [
+    {"dot": "cyan", "title": "Where the main thread waits", "items": ["At the fence after every launch, until results are copied back."]}
+  ]
+}

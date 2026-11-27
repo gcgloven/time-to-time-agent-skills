@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "diagram_type": "lifecycle",
+  "meta": {"title": "A job from queue to result", "locale": "en", "quality_profile": "showcase"},
+  "mainPath": ["queued", "running", "writing", "done"],
+  "states": [
+    {"id": "queued", "type": "start", "label": "Queued", "sublabel": "Scheduler", "sources": [{"sym": "package.scheduler:Scheduler.submit"}]},
+    {"id": "running", "type": "active", "label": "Running", "sublabel": "Worker", "sources": [{"sym": "package.worker:Worker.run"}]},
+    {"id": "writing", "type": "active", "label": "Writing", "sublabel": "Writer thread", "sources": [{"sym": "package.output:Writer.write"}]},
+    {"id": "done", "type": "success", "label": "Done", "sublabel": "Result stored"},
+    {"id": "failed", "type": "failure", "label": "Failed", "sublabel": "Error recorded"}
+  ],
+  "transitions": [
+    {"id": "t1", "from": "queued", "to": "running", "label": "worker free"},
+    {"id": "t2", "from": "running", "to": "writing", "label": "finished"},
+    {"id": "t3", "from": "writing", "to": "done", "label": "flushed"},
+    {"id": "t4", "from": "running", "to": "failed", "label": "error"}
+  ],
+  "cards": [
+    {"dot": "amber", "title": "Transition guard", "items": ["A job leaves Running only on a completed result, never on a timer alone."]}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "generated_figures": {
+    "one-step": {
+      "kind": "bench-waterfall",
+      "case": "gpu-10k-inline",
+      "divide_by": 120000,
+      "repeat": 1,
+      "unit": "us",
+      "title": "One step at the default configuration, in call order",
+      "subtitle": "Mean stage time per step from the benchmark campaign; spacing is measured, order is the call order.",
+      "sources": {"prepare": "sym:package.driver:Driver.prepare", "compute": "sym:package.compute:Compute.step"}
+    }
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{head}}</head>
+<body>
+<header class="topbar"><div class="topbar__inner"><a class="wordmark" href="index.html">{{title}} <span class="wordmark__sub">wiki</span></a>
+<p class="topbar__pin">Pinned to <span class="measured">{{short_sha}}</span></p></div></header>
+<main class="home" id="main">
+  <section class="home__hero">
+    <h1>{{title}}, explained from its code.</h1>
+    <p class="home__lead">{{tagline}}</p>
+    <a class="btn" href="{{first_page}}">Start reading</a>
+  </section>
+  {{readings}}
+  <section aria-label="Pages">
+    <ol class="index__groups">
+{{page_sections}}
+    </ol>
+  </section>
+  <dl class="home__record">
+    <div><dt>Pinned commit</dt><dd class="measured">{{short_sha}}, committed {{committed}} {{tz}}</dd></div>
+    <div><dt>Built</dt><dd>{{built}} {{tz}}</dd></div>
+    <div><dt>Rebuild</dt><dd><code>{{rebuild}}</code></dd></div>
+  </dl>
+</main>
+</body>
+</html>

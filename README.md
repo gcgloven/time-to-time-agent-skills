@@ -8,6 +8,7 @@ Each skill is an independent workflow with its own instructions, usage guide, an
 
 | Skill | What it helps with | Guide | Instructions |
 | --- | --- | --- | --- |
+| Living Code Wiki | Build and maintain a code-linked engineering wiki with architecture, execution order, equations, and benchmark comparisons. | [Usage and installation](skills/living-code-wiki/README.md) | [SKILL.md](skills/living-code-wiki/SKILL.md) |
 | Build Course Wiki | Extract and synthesize course sources, define the UI, and deliver a verified wiki or curated webpage. | [Usage and installation](skills/build-course-wiki/README.md) | [SKILL.md](skills/build-course-wiki/SKILL.md) |
 
 The catalog lists only skills available in this repository today. New skills belong alongside existing ones under `skills/`.
@@ -70,6 +71,13 @@ skills/
     agents/openai.yaml            Optional client display metadata
     references/content-contract.md
     references/ui-presentation-contract.md
+  living-code-wiki/
+    README.md
+    SKILL.md
+    references/
+    scripts/
+    assets/
+    templates/
 assets/
   build-course-wiki.webp           Existing illustration URL, kept stable
 ```

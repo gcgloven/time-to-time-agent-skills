@@ -1,0 +1,37 @@
+{
+  "title": "[[project title]]",
+  "tagline": "[[One sentence: what the system does, and what a reader learns here.]]",
+  "utc_offset_hours": 0,
+  "python_roots": ["src", "."],
+  "watch": ["src"],
+  "stages_label": "Order of one [[unit of work, e.g. step, request, frame, batch]]",
+  "stages": [
+    {"id": "s1", "label": "[[first stage]]", "where": "[[where it runs, e.g. main thread]]", "page": "component"},
+    {"id": "s2", "label": "[[second stage]]", "where": "[[where it runs]]", "page": "component"},
+    {"id": "s3", "label": "[[third stage]]", "where": "[[where it runs]]", "page": "component"},
+    {"id": "s4", "label": "[[fourth stage]]", "where": "[[where it runs]]", "page": "component"}
+  ],
+  "groups": [
+    {"id": "start", "title": "Start here"},
+    {"id": "components", "title": "Components, in the order they run"},
+    {"id": "reference", "title": "Reference"}
+  ],
+  "pages": [
+    {"id": "overview", "title": "How the parts work together", "group": "start",
+     "summary": "The order of one unit of work, what runs in parallel, and where the time goes"},
+    {"id": "component", "title": "[[first component, named as readers say it]]", "group": "components",
+     "summary": "[[what this part decides or computes, in a few words]]"},
+    {"id": "models", "title": "Models and equations", "group": "reference",
+     "summary": "Parameters, update equations, and what the model assumes or leaves out"},
+    {"id": "code-map", "title": "Code map", "group": "reference",
+     "summary": "Modules in layers, entry points, and where to start a change"},
+    {"id": "performance", "title": "Performance and comparisons", "group": "reference",
+     "summary": "Measured speed, the variables that move it, and the gap to target"}
+  ],
+  "benchmarks": {},
+  "home_readings": [],
+  "generated_figures": {},
+  "coverage": [],
+  "descriptions": {},
+  "retired": {}
+}
