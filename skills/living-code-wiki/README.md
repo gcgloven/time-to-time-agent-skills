@@ -31,12 +31,61 @@ Or ask your agent: **"Install living-code-wiki with its Archify and Hallmark dep
 
 See [SKILL.md](SKILL.md) for dependency details and the complete workflow.
 
-## Example request
+## 1. First-time generation
 
-> Use living-code-wiki to document this repository for a new engineer. Pin the wiki to HEAD, explain the execution order and concurrency, cite code for each claim, document equations and assumptions, and include only benchmark results supported by actual measurements. Embed a code-cited Archify sequence diagram in the overview. Build and check the wiki before handing it over.
+Open the target Git repository in your coding agent (e.g. Codex). Install the skills above once, then make sure the code you want documented is committed. By default the wiki lives at `docs/wiki/`.
 
-## Refresh an existing wiki
+**Copy-paste prompt:**
 
-> Use living-code-wiki to refresh the existing wiki in docs/wiki against HEAD. Upgrade the vendored builder from the installed skill, preserve existing pages and reviews, add a code-cited Archify sequence diagram to the overview, then rebuild and validate. Do not use --no-figures.
+> Use $living-code-wiki to create a new engineering wiki for this repository at docs/wiki, pinned to the current committed HEAD. Verify the required Archify dependency and read its SKILL.md. Analyze the architecture, execution order, concurrency, synchronization points, design rules, equations, assumptions, and performance evidence. Explain one complete unit of work, followed by component-level pages and references. Cite actual code for every technical claim. Generate and embed a code-cited Archify sequence diagram of the main execution flow in the overview, plus Archify diagrams for additional order, state, or timing explanations where useful. Do not substitute Mermaid or custom SVG, and do not use --no-figures. Use only measured benchmarks; report missing measurements. Build, check, and visually inspect desktop and mobile layouts. Report the pinned commit, wiki entry point, generated figures and validation results. Do not sign human reviews yourself.
 
-The skill ships a Python builder, reference guides, site assets and editable templates. The generated wiki describes committed code, not uncommitted work. A human must review and sign each page; installing the skill does not grant access or publication permissions.
+The agent performs the analysis and runs the scaffold, then edits the wiki source files and generates the site. For reference, the builder commands are:
+
+```sh
+# Replace <skill-dir> with the installed skill directory.
+python3 <skill-dir>/scripts/livewiki.py --wiki docs/wiki init --title "Project name"
+# After the agent has populated the actual pages, figures and measurements:
+python3 docs/wiki/src/livewiki.py build
+python3 docs/wiki/src/livewiki.py check
+```
+
+Open `docs/wiki/index.html` in a browser (serve the directory locally if needed). Keep the wiki sources and generated outputs under version control; ignore the builder's temporary `.livewiki-build/` directory.
+
+## 2. Subsequent rescan and update
+
+When the code changes, commit the relevant changes first. Reopen the same project with the coding agent. If the skill has been updated, reinstall its latest version using the install command above. An existing wiki has its own vendored builder, so reinstalling the skill alone will not update that builder.
+
+**Copy-paste prompt:**
+
+> Use $living-code-wiki to rescan and refresh the existing generated wiki at docs/wiki against the current committed HEAD.
+>
+> 1. Verify the current skill and Archify dependency are installed and read both SKILL.md files.
+> 2. Locate the existing wiki and preserve its layout, source pages, custom plugins, assets and human review history. Do not run init or start a new wiki.
+> 3. Upgrade the vendored src/livewiki.py from the installed skill, preserving project-specific modifications.
+> 4. Compare the previous revision in manifest.json with HEAD, run stale, and inspect the code differences. Update only affected explanations, execution order, citations, equations and performance evidence. Keep unchanged sections; do not invent new benchmark results.
+> 5. Ensure the overview contains an embedded code-cited Archify sequence diagram. Update diagrams affected by code changes and generate missing ones. Do not substitute Mermaid or custom SVG.
+> 6. On the first build after upgrading the builder, run build --force; on ordinary rescans run build. Then run check. Do not use --no-figures. Verify renderer: archify in manifest.json and inspect the interactive figures in a browser.
+> 7. Report the old and new pinned commits, affected pages, regenerated figures, validation results, and pages requiring human re-review. Do not sign reviews yourself.
+
+The regular rescan commands are:
+
+```sh
+python3 docs/wiki/src/livewiki.py stale
+# Agent reviews the changed code and updates wiki sources before building.
+python3 docs/wiki/src/livewiki.py build
+python3 docs/wiki/src/livewiki.py check
+```
+
+A rebuild alone refreshes generated facts and figures but does not rewrite explanations; invoke the skill when the code changes. Use `build --force` when migrating from an older builder or when all figures need regeneration.
+
+## 3. Human review and ongoing checks
+
+Only a human who has checked the page against the source should record a review:
+
+```sh
+python3 docs/wiki/src/livewiki.py sign overview --by "Your name"
+```
+
+Run `stale` to identify review records whose cited code changed and `check` to verify the generated wiki. Use `check --strict` if warnings should also fail the check (including pages awaiting re-review). A CI example is available in [templates/test_wiki.py](templates/test_wiki.py).
+
+The wiki describes committed code, not uncommitted work. Installing the skill does not grant access or publication permissions.
