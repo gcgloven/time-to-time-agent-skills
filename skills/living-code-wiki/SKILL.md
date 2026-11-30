@@ -23,7 +23,7 @@ Three rules make it last:
 | Tool | Used for | Needed | Get it |
 | --- | --- | --- | --- |
 | Python 3.10+, git | The builder `scripts/livewiki.py` (standard library only) | Always | |
-| Archify 3.2+ with Node.js 18+ | Figures: sequence, lifecycle, waterfall and other native diagrams, as standalone interactive HTML | When a page has a figure | The `archify` skill (source `archify.si`); or set `ARCHIFY_BIN` to its `bin/archify.mjs` |
+| Archify 3.2+ with Node.js 18+ | Figures: sequence, lifecycle, waterfall and other native diagrams, as standalone interactive HTML | Required by default; only user-approved text-only wikis exempt | The `archify` skill (source `archify.si`); or set `ARCHIFY_BIN` to its `bin/archify.mjs` |
 | Hallmark 2.x | Designing the reading pages and linting them (`scripts/sloplint.mjs`) | Recommended | The `hallmark` skill (`Nutlope/hallmark` on GitHub) |
 | KaTeX 0.16 | Typesetting `$...$` and `$$...$$` | When a page has math | Loaded from jsDelivr by default; set `"katex"` in wiki.json to a vendored copy for offline reading |
 | Chrome or Chromium | Archify's browser check, screenshot review | Optional | Set `ARCHIFY_CHROME`; Playwright for scripted screenshots |
@@ -46,7 +46,7 @@ npx -y skills@latest add Nutlope/hallmark --skill hallmark --agent codex --yes
 For another supported agent, replace `codex` with its CLI agent identifier. Add `--global` only when the user requests user-wide installation. Official sources: [Archify](https://archify.si/) and [Hallmark](https://github.com/Nutlope/hallmark).
 
 4. Verify the installed Archify `bin/archify.mjs` (or a valid `ARCHIFY_BIN` override) and Hallmark `scripts/sloplint.mjs` actually exist and are usable; do not equate a successful install command with a successful dependency check. Ensure Archify is at least 3.2 and Hallmark is 2.x as specified above. Report any missing or incompatible dependency.
-5. If Archify is unavailable, proceed with text-only pages when appropriate and explicitly omit figures; if Hallmark is unavailable, preserve the bundled theme and report that Hallmark lint was not run. Never claim full validation when a required check could not be performed. If a diagram is essential, pause that part until its dependency is available.
+5. If Archify is unavailable, do not silently substitute Mermaid, custom SVG, or text-only output. Report the blocker; proceed text-only only when the user explicitly authorizes that exception. Set `figure_policy: "text-only"` and `text_only_reason` in wiki.json to record the exception. Otherwise the default `required` policy must remain. If Hallmark is unavailable, preserve the bundled theme and report that Hallmark lint was not run.
 
 ## Workflow
 
@@ -57,7 +57,7 @@ Make a task list from these steps; the last step is always checking the result i
 3. **Plan the pages** from the notes: overview, one page per component in run order, reference pages. Write `wiki.json` (stages, groups, pages). Read [references/02-page-patterns.md](references/02-page-patterns.md).
 4. **Scaffold.** `python3 <skill>/scripts/livewiki.py --wiki docs/wiki init --title "Project"` creates `docs/wiki/src/` with templates and vendors the builder to `docs/wiki/src/livewiki.py`, so the project does not depend on this skill afterwards. Add `.livewiki-build/` to `.gitignore`.
 5. **Write the pages.** Replace every `[[...]]` placeholder (the build refuses to run while any remain). Lede first: the one-sentence answer. Cite with `sym:`, `span:`, `json:` or `file:`. Type no measured number; use `{{bench.*}}` and `::gen` blocks.
-6. **Draw figures only where order, state or time is the point.** One Archify spec per figure in `src/figures/<id>.<type>.json`, each node citing its code. Read [references/03-figures.md](references/03-figures.md).
+6. **Use Archify (mandatory by default).** Embed at least one code-cited Archify sequence diagram of the main execution flow in the overview page; split long flows into multiple figures. Draw additional figures where order, state or time is the point. Do not substitute other diagram tools. One Archify spec per figure in `src/figures/<id>.<type>.json`, each node citing its code. Read [references/03-figures.md](references/03-figures.md).
 7. **Write the equations** off the code, in code order, with the code's precision, clamps and defaults, and list what the model leaves out. Read [references/04-equations.md](references/04-equations.md).
 8. **Bring in the benchmarks** as a frozen campaign in the `livewiki-benchmark/1` schema: metric, variables and levels, protocol, environment, trials, stage times, targets. Compare by matrix, by paired effect, and by time split. Read [references/05-benchmarks.md](references/05-benchmarks.md).
 9. **Design and lint.** The shipped theme follows Hallmark's long-document rules in dark and light. To give the project its own look, run Hallmark on `src/site/wiki.css`, keeping the class names. Lint every page with Hallmark's `sloplint.mjs`. Read [references/06-design.md](references/06-design.md).
@@ -65,6 +65,12 @@ Make a task list from these steps; the last step is always checking the result i
 11. **Hand over the review loop.** A person reads each page against the code and runs `sign PAGE --by NAME`. Add `templates/test_wiki.py` to the test suite so `check` runs in CI. Read [references/07-keep-current.md](references/07-keep-current.md).
 
 An agent may draft pages, build, and run `check` and `stale`. Only a person signs, because the signature means "I read this against the code".
+
+## Refresh an existing wiki
+
+Trigger with: "Use living-code-wiki to refresh the existing wiki at docs/wiki against HEAD. Preserve the layout, existing explanations and review history; upgrade the vendored builder, add missing Archify diagrams, regenerate and check."
+
+Do not run init over an existing wiki. Locate its src/wiki.json, manifest.json and reviews.json; inspect the old pinned commit and current HEAD, run stale, and review the code diff and its cited symbols. If upgrading from an older skill, replace only the vendored src/livewiki.py with the current skill's scripts/livewiki.py after checking for project-specific modifications; merge any customizations rather than overwriting them. Keep existing wiki sources, plugins, assets and review records. Add the required overview sequence figure with citations to committed code, refresh affected pages and facts, and only use newly measured benchmark evidence. Run build --force on the first upgraded build, then check. Inspect the rendered diagram in the browser. Do not sign on the user's behalf.
 
 ## Builder reference
 
@@ -110,6 +116,7 @@ Project-specific generators, generated figures and `{{facts.*}}` values go in `s
 - Each component page opens with the order strip, says what the component guards, lists its steps in call order, and shows its inputs and outputs.
 - Every equation is read off the code, every symbol is defined before use, and the assumptions and omissions are listed.
 - Every measured number is generated from a frozen campaign whose protocol and environment are shown on the page.
+- The overview embeds a code-cited Archify sequence figure, rendered through the builder and recorded with `renderer: archify` in manifest.json; no `--no-figures` unless the user explicitly approved a text-only wiki.
 - `build` and `check` pass; no page has placeholders; `sloplint` reports no failures; pages read well at 1440 px and 390 px, dark and light.
 - Nothing in the output contains an absolute machine path, a credential or uncommitted work.
 
