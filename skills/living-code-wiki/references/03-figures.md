@@ -17,7 +17,7 @@ the pages around them are documents (see `06-design.md`). Read Archify's SKILL.m
 | How does data move and transform? | Sources, transforms, sinks | `dataflow` | one pipeline |
 | What happened when? | Events on a line | `timeline` | campaign or release history |
 
-If a table or a numbered list says it, use that instead. A figure earns its place when order, state or
+The overview must include a code-cited Archify sequence diagram of the main execution flow by default. For additional figures, if a table or numbered list says it, use that instead. A figure earns its place when order, state or
 time is the point.
 
 ## Spec conventions
@@ -66,7 +66,7 @@ height follows the drawing's aspect ratio, so figures fill the column without in
   `LIVEWIKI_BUILD_DIR` to a local folder.
 - Without Chrome, Archify skips its browser check and says so; the builder accepts that when
   validate, deliver and check passed. Set `ARCHIFY_CHROME` to run it.
-- `--no-figures` builds pages without Archify; missing figures show a short note in place.
+- `--no-figures` is allowed only for an explicitly user-approved text-only wiki (`figure_policy: "text-only"`, with `text_only_reason`). The default policy rejects a missing overview sequence diagram. The manifest records Archify-rendered output and hashes; older unmarked output is rebuilt.
 - The builder finds Archify through `ARCHIFY_BIN`, `"archify"` in wiki.json, or the usual skill
   folders (`.agents/skills`, `.claude/skills`, `.codex/skills`, in the repository or your home folder).
 
