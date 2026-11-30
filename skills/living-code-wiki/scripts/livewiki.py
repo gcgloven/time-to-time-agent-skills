@@ -1208,6 +1208,7 @@ class Context:
         self.bench = Bench.load(self)
         self.figure_specs = load_figure_specs(self)
         self.resolved_figures, self.figure_cites = {}, {}
+        self.page_figures = {}
         for figure_id, (kind, spec) in self.figure_specs.items():
             resolved, cited = resolve_figure(self, figure_id, spec)
             self.resolved_figures[figure_id] = (kind, resolved)
@@ -1310,6 +1311,7 @@ def render_page(ctx, page):
     meta, body = page_meta(VALUE.sub(substitute, source))
     renderer = PageRenderer(ctx, page)
     content = renderer.markdown(body)
+    ctx.page_figures[page["id"]] = tuple(renderer.figures)
     lede = renderer.inline(meta.get("lede", ""))
     cited = dict(renderer.cited)
     for figure_id in renderer.figures:
@@ -1415,8 +1417,24 @@ def collect_names(node, mode):
     return sorted({n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.strip()})
 
 
+def figure_policy_errors(ctx):
+    policy = ctx.config.get("figure_policy", "required")
+    if policy == "text-only":
+        return [] if str(ctx.config.get("text_only_reason", "")).strip() else [
+            "text-only figure policy requires a documented user-approved reason"]
+    if policy != "required":
+        return ["figure_policy must be required or text-only"]
+    overview = ctx.config.get("overview_page", "overview")
+    for figure_id in ctx.page_figures.get(overview, ()):
+        kind, _ = ctx.resolved_figures[figure_id]
+        if kind == "sequence" and ctx.figure_cites[figure_id]:
+            return []
+    return ["overview requires an embedded, code-cited Archify sequence figure; "
+            "add src/figures/<id>.sequence.json and a ::figure directive"]
+
+
 def checks(ctx, rendered):
-    errors = []
+    errors = figure_policy_errors(ctx)
     page_ids = {p["id"] for p in ctx.config["pages"]}
     for page in ctx.config["pages"]:
         if page["group"] not in {g["id"] for g in ctx.config["groups"]}:
@@ -1490,15 +1508,19 @@ def build_figures(ctx, args, previous):
         if args.no_figures:
             figures[figure_id] = old if target.exists() else {"type": kind, "skipped": True}
             continue
-        if args.force or old.get("spec_sha256") != digest or not target.exists():
+        if (args.force or old.get("renderer") != "archify" or old.get("spec_sha256") != digest
+                or not target.exists() or old.get("html_sha256") != sha(target.read_bytes())):
             print(f"figure {figure_id} ({kind}) ...", flush=True)
             shutil.copyfile(render_figure(ctx, figure_id, kind, spec), target)
-        figures[figure_id] = {"type": kind, "spec_sha256": digest, "html_sha256": sha(target.read_bytes())}
+        figures[figure_id] = {"type": kind, "renderer": "archify", "spec_sha256": digest,
+                              "html_sha256": sha(target.read_bytes())}
     return figures
 
 
 def cmd_build(paths, args):
     ctx = Context(paths)
+    if args.no_figures and ctx.config.get("figure_policy", "required") != "text-only":
+        raise WikiError("--no-figures is only allowed for explicitly approved text-only wikis")
     watch = ctx.config.get("watch", ["src"])
     dirty = ctx.rev.dirty(watch)
     if dirty:
@@ -1561,20 +1583,26 @@ def cmd_check(paths, args):
             errors.append(f"{page_id}.html does not match the manifest (edited by hand, or a build was interrupted); "
                           f"edit src/pages/{page_id}.md if needed and run build")
         elif target.read_text() != document:
-            warnings.append(f"{page_id}: sources or generated facts changed; run build")
+            if ctx.config.get("figure_policy", "required") == "required" and page_id == ctx.config.get("overview_page", "overview"):
+                errors.append(f"{page_id}: required overview output is stale; run build")
+            else:
+                warnings.append(f"{page_id}: sources or generated facts changed; run build")
         if state["state"] == "changed":
             warnings.append(f"{page_id}: cited code changed since {state['by']} reviewed it on {state['date']}")
     for figure_id, (kind, spec) in ctx.resolved_figures.items():
         entry = manifest.get("figures", {}).get(figure_id)
         target = paths.wiki / "figures" / f"{figure_id}.html"
         if entry and entry.get("skipped"):
-            warnings.append(f"figure {figure_id}: skipped (built with --no-figures)")
+            (errors if ctx.config.get("figure_policy", "required") == "required" else warnings).append(
+                f"figure {figure_id}: skipped (built with --no-figures)")
+        elif entry and entry.get("renderer") != "archify":
+            errors.append(f"figure {figure_id}: no Archify render recorded; run build --force")
         elif not entry or not target.exists():
             errors.append(f"figure {figure_id}: not rendered; run build")
         elif sha(target.read_bytes()) != entry["html_sha256"]:
             errors.append(f"figures/{figure_id}.html was edited by hand; edit its spec and rebuild")
         elif entry["spec_sha256"] != sha(json.dumps(spec, sort_keys=True)):
-            warnings.append(f"figure {figure_id}: its cited code or data changed; run build")
+            errors.append(f"figure {figure_id}: its cited code or data changed; run build")
     home = paths.wiki / "index.html"
     if not home.exists() or home.read_text() != render_home(ctx, manifest):
         warnings.append("index.html is out of date; run build")
@@ -1612,7 +1640,13 @@ def cmd_sign(paths, args):
     page = next((p for p in ctx.config["pages"] if p["id"] == args.page), None)
     if page is None:
         raise WikiError(f"unknown page {args.page}")
-    _, cited, _ = render_page(ctx, page)
+    if args.no_figures and ctx.config.get("figure_policy", "required") != "text-only":
+        raise WikiError("--no-figures is only allowed for explicitly approved text-only wikis")
+    rendered = {p["id"]: render_page(ctx, p) for p in ctx.config["pages"]}
+    errors = checks(ctx, rendered)
+    if errors:
+        raise WikiError("\\n".join(errors))
+    _, cited, _ = rendered[args.page]
     reviews = load_json(paths.reviews, {}) or {}
     reviews[args.page] = {"by": args.by, "date": dt.datetime.now(ctx.tz).strftime("%-d %b %Y"), "revision": ctx.rev.sha,
                           "fingerprints": {key: found["fingerprint"] for key, found in sorted(cited.items())}}
