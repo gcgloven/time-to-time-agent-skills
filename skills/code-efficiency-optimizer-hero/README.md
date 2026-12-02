@@ -82,19 +82,148 @@ Other skill managers may copy a skill without running the installer.
 The read-only `--check` returns nonzero when requirements are incomplete;
 the workflow requires preflight before use.
 
-## Example request
+<a id="example-request"></a>
 
-Use the folder as an agent skill; invoke it by its name or load `SKILL.md`.
+## How to use the skill
 
-- `$code-efficiency-optimizer-hero` — Review the current codebase. Generate a
-  source-linked baseline performance wiki with functional cost breakdowns.
-  Do not modify implementation yet.
-- `$code-efficiency-optimizer-hero` — Propose a plan to reach 5 ms per completed
-  unit. Explain which computation is necessary and how to allocate the budget.
-- `$code-efficiency-optimizer-hero` — Implement the agreed plan, benchmark each
-  intervention, preserve behavior and refresh the before/after wiki.
-- `$code-efficiency-optimizer-hero` — Verify a claimed improvement against the
-  preserved baseline with matched evidence.
+The optimizer is an agent-guided engineering workflow, not an automatic
+code-rewriting CLI. Install its prerequisites, open your target project
+in your coding agent, and explicitly invoke `$code-efficiency-optimizer-hero`
+(or ask the agent to load this skill by name if your client does not
+support the dollar-prefix syntax).
+
+### 1. First run: review the current code before optimizing
+
+The best starting point is a reproducible workload, even if you do not
+yet know the bottleneck. Give the agent what you already have:
+
+- **Scope:** the module, entry point or pipeline to review, and the
+  behavior or outputs that must remain unchanged.
+- **Workload:** a representative input, data size, configuration or
+  scenario and a completed work unit (e.g. one request, frame or tick).
+- **Evidence:** existing benchmark/profiler commands and relevant test
+  commands or previously saved results.
+- **Goal and limits:** if known, latency, throughput or time per completed
+  unit, supported environments and permitted experiment scope.
+
+You can leave unknown details for the agent to discover. Start with this
+copy-paste prompt:
+
+```text
+Use $code-efficiency-optimizer-hero in the current repository.
+Review the end-to-end execution path and create a source-linked baseline
+performance wiki. Use the existing benchmark and test harness; identify
+the representative workload and measurement boundary first. Separate
+exclusive elapsed time, blocking waits, nested functions and overlapping
+worker/device work. Flag missing evidence instead of inventing timings.
+Identify which functional blocks are necessary, which may repeat work,
+and where the measured cost is concentrated. Use Archify for the
+source-backed architecture and execution diagrams.
+Review only: do not modify the implementation or run new benchmarks
+until I authorize them. Reuse comparable saved measurements if available.
+```
+
+**What you should receive:** an immutable baseline wiki (an `index.html`
+and linked component pages), source-linked execution diagrams, current
+cost breakdowns, workload/measurement context, and questions that matter
+to the optimization decision. If comparable timings are unavailable, the
+review is static-only and explicitly labels them as unavailable.
+
+### 2. Plan the computational budget
+
+Once you have reviewed the baseline, establish the target and decide what
+may change. For example, if measured end-to-end time is 8 ms per completed
+unit and the target is 5 ms, the required saving is 3 ms. A 2 ms exclusive
+stage cannot deliver that saving by itself, even if eliminated entirely.
+The agent should identify the unaffected lower bound and propose realistic
+block budgets. These numbers are illustrative, not benchmark results.
+
+```text
+Use $code-efficiency-optimizer-hero in Plan mode. Read the preserved
+baseline wiki and target the agreed latency or throughput budget.
+Recommend the smallest useful set of interventions, ordered by measured
+critical-path impact. For each, explain the responsibility, affected
+frequency/complexity, expected mechanism, budget, and behavior to preserve.
+Challenge redundant work before accelerating necessary work. Preserve
+required validation, security, safety, ordering and completion guarantees.
+Explain measurement uncertainty and the lower bound from unaffected work.
+Do not change implementation yet.
+```
+
+The plan is a recommendation, not proof of speedup. If a required
+measurement is missing, authorize the representative benchmark or use
+existing matched evidence before claiming an optimization benefit.
+
+### 3. Optimize only after agreeing on the plan
+
+Once you want implementation and benchmarking to proceed, identify the
+approved scope, performance goal and limits.
+
+```text
+Use $code-efficiency-optimizer-hero in Optimize mode.
+Implement the agreed interventions within the approved scope. Run matched
+baseline and candidate benchmarks using the project's normal harness and
+run the relevant behavioral/regression tests. Use Fast Anything when its
+profiler is appropriate for the workload, and select native acceleration
+only if remaining measured computation justifies it.
+Keep one bounded experiment at a time, record evidence and retain only
+changes meeting the agreed correctness and performance criteria. Revert
+only rejected experiment changes, not unrelated repository edits.
+Reprofile accepted changes and repeat until the target or experiment
+budget is reached. Preserve the original baseline, and generate a new
+before/after comparison wiki and optimization-round record.
+Do not commit, push or publish externally without my authorization.
+```
+
+The key design principle is **remove unnecessary work before speeding up
+necessary work**. Installed dependencies do not mandate a language rewrite.
+A faster function is not enough if the cost has merely moved to a queue,
+worker or final synchronization point.
+
+### 4. Subsequent runs: verify or continue an existing campaign
+
+Keep the previous edition and raw evidence; point the agent to them rather
+than overwriting the report or restarting from scratch. Use **Verify** mode
+for an evidence-only check:
+
+```text
+Use $code-efficiency-optimizer-hero in Verify mode.
+Inspect the original baseline and latest accepted optimization wiki.
+Compare against the exact current source and saved evidence. Reproduce
+the agreed benchmark and behavior checks if authorized. Identify
+unmatched conditions, unresolved costs and whether the reported speedup
+is supported. Do not modify implementation or overwrite prior editions.
+```
+
+If the underlying code has changed, capture a new source-bound baseline
+rather than treating the original measurements as current. For another
+authorized optimization round, invoke **Optimize** mode with the latest
+accepted baseline and original edition, the revised goal, and your scope
+and experiment budget. Generate the next numbered edition (e.g.
+`round-002/`) and preserve all previous evidence.
+
+### Practical example: a repeated computation in a processing pipeline
+
+Suppose a representative frame-processing workload spends a large part of
+its time sorting and rebuilding unchanged results. In Review mode, map
+the functional owners and measure total wall time per completed frame,
+including any waits. In Plan mode, evaluate whether an already accepted
+immutable result can be reused until its inputs actually change. In
+Optimize mode, compare a bounded change to the existing implementation
+under the same scenarios; test update and invalidation behavior, output
+identity/ordering, and completion before retaining it. Finally, Verify
+mode independently examines the before/after evidence. If the treatment
+merely moves work or the observed improvement is within timing variation,
+do not report it as a demonstrated win.
+
+### Mode reference
+
+| Mode | When to use | Deliverable |
+| --- | --- | --- |
+| Review | First look, unknown bottlenecks, source or workload changes | Baseline performance wiki |
+| Plan | Choose a target, scope and computational budget | Cost allocation and proposed interventions |
+| Optimize | Implement and measure an authorized plan | Retained changes, round log and comparison wiki |
+| Verify | Check a claimed improvement independently | Evidence-based verdict and limitations |
 
 The user controls whether review, implementation, benchmarking, commits, or
 external publication is authorized. An explicit review request does not start
