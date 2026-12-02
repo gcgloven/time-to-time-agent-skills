@@ -1,0 +1,35 @@
+{
+  "skills": [
+    {
+      "name": "archify",
+      "repository": "tt-a1i/archify",
+      "ref": "main",
+      "path": "archify",
+      "required_files": ["SKILL.md", "bin/archify.mjs", "schemas/architecture.schema.json"],
+      "purpose": "Source-backed architecture, sequence, and timing diagrams"
+    },
+    {
+      "name": "fast-anything",
+      "repository": "EL4CTEO/fast-anything",
+      "ref": "main",
+      "path": "skills/fast-anything",
+      "required_files": ["SKILL.md"],
+      "purpose": "Profile suitable workloads and validate selective native acceleration"
+    }
+  ],
+  "runtimes": {
+    "python": ">=3.10",
+    "node": ">=18",
+    "fast-anything": {
+      "command": "fast-anything",
+      "npm_package": "@el4cteo/fast-anything"
+    }
+  },
+  "policy": {
+    "name": "HERO Anti-OverDefense",
+    "source": "https://github.com/wanshuiyin/HERO-Anti-OverDefense",
+    "bundled_reference": "references/hero-design-principles.md",
+    "required": true,
+    "scope": "Optimizer workflow; no global agent-configuration mutation"
+  }
+}

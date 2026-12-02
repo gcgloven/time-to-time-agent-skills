@@ -1,0 +1,242 @@
+{
+  "title": "Catalog import · functional performance review",
+  "work_unit": "batch",
+  "display_unit": "ms",
+  "target_ms_per_unit": 5.0,
+  "goal": "Illustrate how a review allocates a working budget before optimizing.",
+  "contract": "Normalize fixed input records to the same output. Keep input rejection and output completion semantics.",
+  "baseline": {
+    "label": "Before · illustrative v1",
+    "source": "Fictional catalog importer, illustrative-v1",
+    "evidence_kind": "illustrative",
+    "workload": "Synthetic catalog import, 1,000 records per batch; same fixed input and required output.",
+    "environment": "Fictional single-host runtime (no physical benchmark).",
+    "timer_boundary": "Batch accepted through completed output; excludes setup.",
+    "conditions": "Illustrative equal configuration and input; independent normal trials with the same scope.",
+    "command": "Example only — no real benchmark command.",
+    "blocks": [
+      {
+        "id": "admit",
+        "label": "Admit inputs",
+        "kind": "exclusive",
+        "role": "Accept the batch and its configuration.",
+        "owner": "Importer",
+        "inputs": "Input rows and settings",
+        "outputs": "Accepted batch",
+        "frequency": "Once per batch",
+        "change_trigger": "New batch or configuration",
+        "complexity": "O(N) in input rows",
+        "necessity": "Reject unsupported new input at the boundary.",
+        "sources": [
+          {
+            "location": "example/catalog.py · admit_batch (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "batch = admit_batch(rows, settings)"
+          }
+        ],
+        "budget_ms_per_unit": 0.5
+      },
+      {
+        "id": "prepare",
+        "label": "Prepare row descriptors",
+        "kind": "exclusive",
+        "role": "Establish validated descriptors used in transformation.",
+        "owner": "Descriptor owner",
+        "inputs": "Accepted rows and invariant settings",
+        "outputs": "Immutable descriptor per row",
+        "frequency": "N times per batch",
+        "change_trigger": "Settings are actually constant over this batch",
+        "complexity": "O(N × C), C = cost to parse settings",
+        "necessity": "Validate new settings; repeated normalization of unchanged settings is the investigation target.",
+        "sources": [
+          {
+            "location": "example/catalog.py · prepare_descriptors (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "descriptors = [normalize_settings(settings) for _ in rows]"
+          }
+        ],
+        "budget_ms_per_unit": 0.8,
+        "notes": "Hypothesis: validate settings once and share the immutable result. Preserve empty-input and invalid-input behavior."
+      },
+      {
+        "id": "parse",
+        "label": "Normalize settings",
+        "kind": "nested",
+        "role": "Parse and validate the descriptor.",
+        "owner": "Descriptor owner",
+        "inputs": "Settings text",
+        "outputs": "Immutable normalized descriptor",
+        "frequency": "N calls per batch",
+        "change_trigger": "Settings admission",
+        "complexity": "O(C) per call, N calls",
+        "necessity": "Needed for new settings, not as an independent extra elapsed stage.",
+        "sources": [
+          {
+            "location": "example/catalog.py · normalize_settings (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "return tuple(parse_and_validate(settings))"
+          }
+        ],
+        "parent": "prepare",
+        "notes": "Nested in descriptor preparation; do not add to elapsed wall again."
+      },
+      {
+        "id": "transform",
+        "label": "Transform rows",
+        "kind": "exclusive",
+        "role": "Apply accepted descriptors to each row.",
+        "owner": "Transformer",
+        "inputs": "Input rows and descriptors",
+        "outputs": "Normalized rows",
+        "frequency": "Once per row",
+        "change_trigger": "Each row",
+        "complexity": "O(N × F), F = fields per row",
+        "necessity": "The output depends on this computation.",
+        "sources": [
+          {
+            "location": "example/catalog.py · transform (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "normalized = [transform_row(row, rule) for row, rule in zip(rows, descriptors)]"
+          }
+        ],
+        "budget_ms_per_unit": 2.2
+      },
+      {
+        "id": "format",
+        "label": "Build output",
+        "kind": "exclusive",
+        "role": "Encode the normalized records.",
+        "owner": "Output owner",
+        "inputs": "Normalized rows",
+        "outputs": "Bytes ready to write",
+        "frequency": "Once per batch",
+        "change_trigger": "Completed row transformation",
+        "complexity": "O(output bytes)",
+        "necessity": "Produce the required format.",
+        "sources": [
+          {
+            "location": "example/catalog.py · encode (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "payload = encode_records(normalized)"
+          }
+        ],
+        "budget_ms_per_unit": 0.9
+      },
+      {
+        "id": "complete",
+        "label": "Complete output",
+        "kind": "exclusive",
+        "role": "Wait for the required write completion.",
+        "owner": "Output owner",
+        "inputs": "Encoded bytes",
+        "outputs": "Completed write",
+        "frequency": "Once per batch",
+        "change_trigger": "Output ready",
+        "complexity": "Depends on output bytes and service wait",
+        "necessity": "Do not return before the agreed completion boundary.",
+        "sources": [
+          {
+            "location": "example/catalog.py · finish (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "writer.write(payload)\nwriter.finish()"
+          }
+        ],
+        "budget_ms_per_unit": 0.6
+      },
+      {
+        "id": "writer-work",
+        "label": "Output worker elapsed",
+        "kind": "overlap",
+        "role": "Record the independent output activity.",
+        "owner": "Output worker",
+        "inputs": "Queued output",
+        "outputs": "Write work",
+        "frequency": "Per output batch",
+        "change_trigger": "Output enqueued",
+        "complexity": "Depends on output bytes",
+        "necessity": "Diagnostic service time; overlap with the caller is not additive.",
+        "sources": [
+          {
+            "location": "example/catalog.py · output_worker (illustrative)",
+            "revision": "illustrative-v1",
+            "snippet": "write_payload(payload)"
+          }
+        ],
+        "notes": "Worker time can overlap producer intervals. Exposed waiting is reported in Complete output."
+      }
+    ],
+    "flow": [
+      {
+        "from": "admit",
+        "to": "prepare",
+        "label": "Accepted rows and settings"
+      },
+      {
+        "from": "prepare",
+        "to": "transform",
+        "label": "Accepted descriptors"
+      },
+      {
+        "from": "transform",
+        "to": "format",
+        "label": "Normalized rows"
+      },
+      {
+        "from": "format",
+        "to": "complete",
+        "label": "Encoded batch and completion obligation"
+      }
+    ],
+    "runs": [
+      {
+        "wall_ms": 24.0,
+        "units": 2,
+        "stages_ms": {
+          "admit": 1.0,
+          "prepare": 8.0,
+          "parse": 6.0,
+          "transform": 6.0,
+          "format": 5.0,
+          "complete": 4.0,
+          "writer-work": 5.5
+        }
+      },
+      {
+        "wall_ms": 36.6,
+        "units": 3,
+        "stages_ms": {
+          "admit": 1.5,
+          "prepare": 12.1,
+          "parse": 9.0,
+          "transform": 9.1,
+          "format": 7.5,
+          "complete": 6.0,
+          "writer-work": 8.0
+        }
+      }
+    ],
+    "metrics": [
+      {
+        "id": "p95-batch",
+        "label": "Batch latency p95",
+        "unit": "ms",
+        "value": 13.2,
+        "definition": "Illustrative p95 from a hypothetical per-batch sample distribution, not trial means."
+      }
+    ],
+    "checks": [
+      {
+        "label": "Output equivalence and completion",
+        "result": "Illustrative only",
+        "evidence": "This example presents fictional evidence; no tests or benchmarks were executed for these numbers."
+      }
+    ],
+    "limitations": [
+      "All timings, code locations and source versions in this example are illustrative."
+    ]
+  },
+  "next_steps": [
+    "Review the repeated descriptor preparation and its input ownership before changing code.",
+    "Measure the real workload and freeze its comparison conditions."
+  ]
+}

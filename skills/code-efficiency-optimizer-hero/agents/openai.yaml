@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Efficiency Optimizer HERO"
+  short_description: "Functional review, budgets and verified optimization"
+  default_prompt: "Use $code-efficiency-optimizer-hero to review the current execution path, generate a baseline wiki and plan a measured optimization."
