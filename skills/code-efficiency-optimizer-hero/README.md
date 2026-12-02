@@ -11,6 +11,30 @@ The HERO-inspired approach is informed by the public
 [HERO Anti-OverDefense](https://github.com/wanshuiyin/HERO-Anti-OverDefense)
 project; the optimizer's scoped rule reference is bundled and mandatory.
 
+## Example request
+
+Use the folder as an agent skill; invoke it by its name or load `SKILL.md`.
+
+- `$code-efficiency-optimizer-hero` — Review the current codebase. Generate a
+  source-linked baseline performance wiki with functional cost breakdowns.
+  Do not modify implementation yet.
+- `$code-efficiency-optimizer-hero` — Propose a plan to reach 5 ms per completed
+  unit. Explain which computation is necessary and how to allocate the budget.
+- `$code-efficiency-optimizer-hero` — Implement the agreed plan, benchmark each
+  intervention, preserve behavior and refresh the before/after wiki.
+- `$code-efficiency-optimizer-hero` — Verify a claimed improvement against the
+  preserved baseline with matched evidence.
+
+The user controls whether review, implementation, benchmarking, commits, or
+external publication is authorized. An explicit review request does not start
+code changes.
+
+For general architecture documentation and ongoing source-citation freshness,
+use the collection's [Living Code Wiki](https://github.com/gcgloven/time-to-time-agent-skills/tree/main/skills/living-code-wiki).
+This optimizer instead preserves benchmark editions and guides performance
+decisions, including reviews of dirty source snapshots. Neither skill requires
+the other to be installed.
+
 ## Install
 
 From the intended project's directory:
@@ -82,7 +106,60 @@ Other skill managers may copy a skill without running the installer.
 The read-only `--check` returns nonzero when requirements are incomplete;
 the workflow requires preflight before use.
 
-<a id="example-request"></a>
+## Wiki editions
+
+The baseline wiki shows the original measured execution and source-linked
+functional blocks. Individual component pages explain responsibility, owner,
+inputs/outputs, frequency, complexity, timing and source excerpts. Preserve
+this edition and its capture when work begins.
+
+The next edition compares the before/after retained implementation: wall per
+completed unit, throughput, block costs, targets, raw trial values, behavior
+checks and decisions. Nested timing and concurrent worker costs are labeled
+separately from additive wall. Historical or insufficiently matched evidence
+does not produce a claimed speedup.
+
+Computation time defaults to **µs**. Every function/case cell shows mean
+trial total, percentage of that case's elapsed wall, pooled cost per unit,
+and the timing owner/type. Multi-case reports group related configurations
+in collapsible before/after panels, with linked individual case and component
+pages. The [unit-selection matrix](references/performance-accounting.md#numerical-reporting-standard)
+defines when to use ns, µs, ms, seconds, minutes or hours.
+
+Use the existing project report builder if appropriate, or use the bundled
+offline renderer (Python 3.10+, standard library only). It renders
+Archify-linked evidence as static HTML for viewing without installed skills;
+as a standalone utility it can render examples without running the optimizer.
+From this skill folder:
+
+```sh
+python3 scripts/render_wiki.py examples/catalog-matrix-baseline.json --output /tmp/hero-review/baseline
+python3 scripts/render_wiki.py examples/catalog-matrix-comparison.json --output /tmp/hero-review/round-001
+python3 scripts/render_wiki.py examples/catalog-matrix-comparison.json --output /tmp/hero-review/round-001 --check
+```
+
+Open the generated `index.html` files and use the functional block links.
+The examples use **fictional timings and source excerpts**; they are not
+benchmark results. The simpler `catalog-baseline.json` and
+`catalog-comparison.json` demonstrate an explicit millisecond override.
+See the [wiki input and delivery standard](references/wiki-standard.md)
+for adapting it to actual evidence. The renderer will not overwrite a review
+edition with different data. Generate a new directory for each new capture.
+
+Run the renderer's tests with:
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+## Public package boundary
+
+The skill folder contains only general methods, templates, original tooling,
+and domain-independent examples. Generated reviews and raw profiles from a
+target application belong in that project's local evidence location, not
+inside this distributable skill. Do not export a private project, its
+configuration, source excerpts, captured data, internal links, credentials
+or history along with the skill.
 
 ## How to use the skill
 
@@ -224,68 +301,3 @@ do not report it as a demonstrated win.
 | Plan | Choose a target, scope and computational budget | Cost allocation and proposed interventions |
 | Optimize | Implement and measure an authorized plan | Retained changes, round log and comparison wiki |
 | Verify | Check a claimed improvement independently | Evidence-based verdict and limitations |
-
-The user controls whether review, implementation, benchmarking, commits, or
-external publication is authorized. An explicit review request does not start
-code changes.
-
-For general architecture documentation and ongoing source-citation freshness,
-use the collection's [Living Code Wiki](https://github.com/gcgloven/time-to-time-agent-skills/tree/main/skills/living-code-wiki).
-This optimizer instead preserves benchmark editions and guides performance
-decisions, including reviews of dirty source snapshots. Neither skill requires
-the other to be installed.
-
-## Wiki editions
-
-The baseline wiki shows the original measured execution and source-linked
-functional blocks. Individual component pages explain responsibility, owner,
-inputs/outputs, frequency, complexity, timing and source excerpts. Preserve
-this edition and its capture when work begins.
-
-The next edition compares the before/after retained implementation: wall per
-completed unit, throughput, block costs, targets, raw trial values, behavior
-checks and decisions. Nested timing and concurrent worker costs are labeled
-separately from additive wall. Historical or insufficiently matched evidence
-does not produce a claimed speedup.
-
-Computation time defaults to **µs**. Every function/case cell shows mean
-trial total, percentage of that case's elapsed wall, pooled cost per unit,
-and the timing owner/type. Multi-case reports group related configurations
-in collapsible before/after panels, with linked individual case and component
-pages. The [unit-selection matrix](references/performance-accounting.md#numerical-reporting-standard)
-defines when to use ns, µs, ms, seconds, minutes or hours.
-
-Use the existing project report builder if appropriate, or use the bundled
-offline renderer (Python 3.10+, standard library only). It renders
-Archify-linked evidence as static HTML for viewing without installed skills;
-as a standalone utility it can render examples without running the optimizer.
-From this skill folder:
-
-```sh
-python3 scripts/render_wiki.py examples/catalog-matrix-baseline.json --output /tmp/hero-review/baseline
-python3 scripts/render_wiki.py examples/catalog-matrix-comparison.json --output /tmp/hero-review/round-001
-python3 scripts/render_wiki.py examples/catalog-matrix-comparison.json --output /tmp/hero-review/round-001 --check
-```
-
-Open the generated `index.html` files and use the functional block links.
-The examples use **fictional timings and source excerpts**; they are not
-benchmark results. The simpler `catalog-baseline.json` and
-`catalog-comparison.json` demonstrate an explicit millisecond override.
-See the [wiki input and delivery standard](references/wiki-standard.md)
-for adapting it to actual evidence. The renderer will not overwrite a review
-edition with different data. Generate a new directory for each new capture.
-
-Run the renderer's tests with:
-
-```sh
-python3 -B -m unittest discover -s tests -v
-```
-
-## Public package boundary
-
-The skill folder contains only general methods, templates, original tooling,
-and domain-independent examples. Generated reviews and raw profiles from a
-target application belong in that project's local evidence location, not
-inside this distributable skill. Do not export a private project, its
-configuration, source excerpts, captured data, internal links, credentials
-or history along with the skill.
