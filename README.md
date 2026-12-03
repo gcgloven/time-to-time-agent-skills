@@ -11,7 +11,6 @@ Each skill is an independent workflow with its own instructions, usage guide, an
 | Living Code Wiki | Build and maintain a code-linked engineering wiki with architecture, execution order, equations, and benchmark comparisons. | [Usage and installation](skills/living-code-wiki/README.md) | [SKILL.md](skills/living-code-wiki/SKILL.md) |
 | Build Course Wiki | Extract and synthesize course sources, define the UI, and deliver a verified wiki or curated webpage. | [Usage and installation](skills/build-course-wiki/README.md) | [SKILL.md](skills/build-course-wiki/SKILL.md) |
 | Code Efficiency Optimizer HERO | Review functional performance budgets, eliminate unnecessary work, and verify behavior-preserving optimizations with before/after wikis. | [Usage and installation](skills/code-efficiency-optimizer-hero/README.md) | [SKILL.md](skills/code-efficiency-optimizer-hero/SKILL.md) |
-
 | Audience Resonance Copywriter | Write, review and refine natural Chinese short-video scripts with audience resonance, truthful hooks and evidence. | [Usage and installation](skills/audience-resonance-copywriter/README.md) | [SKILL.md](skills/audience-resonance-copywriter/SKILL.md) |
 
 The catalog lists only skills available in this repository today. New skills belong alongside existing ones under `skills/`.
