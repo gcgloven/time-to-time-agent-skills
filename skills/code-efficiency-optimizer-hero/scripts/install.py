@@ -105,8 +105,26 @@ def preflight(roots, package=ROOT):
 
 def display(results):
     for key, (ready, message) in results.items():
-        print(f"{'OK' if ready else 'BLOCKED'}  {key}: {message}")
+        print(f"{'OK' if ready else 'BLOCKED'}  {key}: {message}", flush=True)
     return all(ready for ready, _ in results.values())
+
+
+def manual_install_hints(results, spec):
+    """Return human-only setup instructions as text, never execute them."""
+    lines = ["Human setup required. Review these pinned sources before installing or replacing anything:"]
+    for item in spec["skills"]:
+        if not results[item["name"]][0]:
+            url = f"https://github.com/{item['repository']}/tree/{item['ref']}/{item['path']}"
+            lines.append(f"  npx skills add {url} --skill {item['name']} -a codex")
+    if not results["fast-anything-cli"][0]:
+        tool = spec["runtimes"]["fast-anything"]
+        lines.append(f"  Fast Anything CLI: {tool['npm_package']}@{tool['version']}; see the manual npm instructions in README.md.")
+    if not results["python"][0] or not results["node"][0]:
+        lines.append("  Required runtimes: Python 3.10+ and Node.js 18+; use your approved system tooling.")
+    if not results["HERO policy"][0]:
+        lines.append("  The bundled HERO reference is missing; review and repair the HERO skill package manually.")
+    lines.append("These are instructions for the user only. Rerun the read-only check after manual setup.")
+    return "\n".join(lines)
 
 
 def main(argv=None):
@@ -116,8 +134,9 @@ def main(argv=None):
     parser.add_argument("--search-root", type=Path, action="append", default=[], help="Additional registered skills root")
     args = parser.parse_args(argv)
     try:
-        if not display(preflight(skill_roots(args.skills_dir, args.search_root))):
-            print("Dependencies missing or mismatched. Review the pinned sources in README.md; installation is a separate authorized operation.", file=sys.stderr)
+        results = preflight(skill_roots(args.skills_dir, args.search_root))
+        if not display(results):
+            print(manual_install_hints(results, manifest()), file=sys.stderr)
             return 1
         print("Read-only checks passed. Confirm the approved runtime version and dependency provenance before use.")
         return 0

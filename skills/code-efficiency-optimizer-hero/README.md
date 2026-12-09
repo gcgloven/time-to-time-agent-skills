@@ -15,13 +15,22 @@ project; the optimizer's scoped rule reference is bundled and mandatory.
 
 Use the folder as an agent skill; invoke it by its name or load `SKILL.md`.
 
+One invocation is sufficient to start the HERO workflow:
+the agent checks the pinned dependencies, explicitly loads Archify's reviewed
+instructions for real wiki generation, and loads Fast Anything's reviewed
+instructions when authorized profiling or native optimization is relevant.
+Skill discovery and invocation do not automatically install dependencies or
+run their commands. If preflight fails, the agent reports the missing pins
+and the human-only installation commands, then waits for setup.
+
 - `$code-efficiency-optimizer-hero` — Review the current codebase. Generate a
-  source-linked baseline performance wiki with functional cost breakdowns.
-  Do not modify implementation yet.
+  source-linked baseline performance wiki with functional cost breakdowns
+  and source-backed Archify diagrams. Do not modify implementation yet.
 - `$code-efficiency-optimizer-hero` — Propose a plan to reach 5 ms per completed
   unit. Explain which computation is necessary and how to allocate the budget.
 - `$code-efficiency-optimizer-hero` — Implement the agreed plan, benchmark each
-  intervention, preserve behavior and refresh the before/after wiki.
+  intervention, use Fast Anything for suitable authorized profiling, preserve
+  behavior and refresh the before/after wiki with Archify.
 - `$code-efficiency-optimizer-hero` — Verify a claimed improvement against the
   preserved baseline with matched evidence.
 
@@ -117,6 +126,21 @@ missing or mismatched dependency:
    choose to perform native acceleration.
 5. Rerun the read-only preflight. Do not overwrite an existing dependency
    or bypass a fingerprint mismatch. Choose and review upgrades explicitly.
+
+For Codex, the following are copy-ready, project-local **human-operated**
+Skills CLI commands for the two reviewed, pinned skill sources. Run only
+the command for the missing dependency, after reviewing the source and
+any existing installation:
+
+```sh
+npx skills add https://github.com/tt-a1i/archify/tree/208acba8d412335185b2056fedf54b3405df43fb/archify --skill archify -a codex
+npx skills add https://github.com/EL4CTEO/fast-anything/tree/ba571858d222836843fcd0bccbd94a4290c36ac2/skills/fast-anything --skill fast-anything -a codex
+```
+
+The checker prints the appropriate command as a reminder when a skill is
+missing or mismatched. These commands install the skill directories, not the
+Fast Anything executable. If your skill manager does not support commit-pinned
+URLs, use the manual reviewed-checkout method above rather than unpinning.
 
 For example, a human using npm can inspect the exact package's registry
 integrity and, after reviewing it, install into a dedicated tools directory:

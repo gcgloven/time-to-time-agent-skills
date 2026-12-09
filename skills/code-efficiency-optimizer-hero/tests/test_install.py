@@ -112,11 +112,17 @@ class DependencyTests(unittest.TestCase):
     def test_missing_preflight_does_not_create_installation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"ARCHIFY_BIN": ""}):
             root = Path(tmp) / "missing"
+            messages = io.StringIO()
             with (patch.object(checker.shutil, "which", return_value=None),
-                  redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+                  patch.object(subprocess, "run", side_effect=AssertionError("must not execute")),
+                  redirect_stdout(io.StringIO()), redirect_stderr(messages)):
                 self.assertEqual(checker.main(["--skills-dir", str(root)]), 1)
                 self.assertEqual(checker.main(["--check", "--skills-dir", str(root)]), 1)
             self.assertFalse(root.exists())
+            for item in checker.manifest()["skills"]:
+                self.assertIn(f"npx skills add https://github.com/{item['repository']}/tree/{item['ref']}/{item['path']} --skill {item['name']} -a codex", messages.getvalue())
+            self.assertIn("@el4cteo/fast-anything@0.8.6", messages.getvalue())
+            self.assertIn("instructions for the user only", messages.getvalue())
 
     def test_legacy_install_options_are_rejected(self):
         for flags in (["--allow-global-cli-install"], ["--github-installer", "/tmp/arbitrary"]):
