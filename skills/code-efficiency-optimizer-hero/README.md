@@ -26,6 +26,9 @@ and the human-only installation commands, then waits for setup.
 - `$code-efficiency-optimizer-hero` — Review the current codebase. Generate a
   source-linked baseline performance wiki with functional cost breakdowns
   and source-backed Archify diagrams. Do not modify implementation yet.
+- `$code-efficiency-optimizer-hero` — **Profile mode.** Establish a component
+  timing baseline. If the target has no profiling layer, propose and, within
+  authorized scope, add measurement-only instrumentation. Do not optimize yet.
 - `$code-efficiency-optimizer-hero` — Propose a plan to reach 5 ms per completed
   unit. Explain which computation is necessary and how to allocate the budget.
 - `$code-efficiency-optimizer-hero` — Implement the agreed plan, benchmark each
@@ -351,6 +354,45 @@ cost breakdowns, workload/measurement context, and questions that matter
 to the optimization decision. If comparable timings are unavailable, the
 review is static-only and explicitly labels them as unavailable.
 
+### 1a. Activate profiling when there is no component breakdown
+
+Use **Profile mode** when the codebase has no meaningful component timing
+instrumentation, or existing profiling only gives function-level hotspots.
+The agent follows the [profiling workflow](references/profiling.md):
+
+1. Establish the normal workload and measure a complete unit of work.
+2. Trace actual functional boundaries and use a reviewed profiler to find
+   candidate hotspots.
+3. Add targeted, opt-in timing instrumentation where existing timers do not
+   explain the full path, if measurement-only edits are authorized.
+4. Measure the same workload, check behavior and quantify instrumentation
+   overhead; reconcile exclusive, nested and overlapping costs.
+5. Produce the measured baseline wiki with normal-run and diagnostic evidence
+   distinguished. Do not start optimization until requested.
+
+Copy-paste prompt:
+
+```text
+Use $code-efficiency-optimizer-hero in Profile mode.
+The target codebase lacks component-level profiling. Identify the real
+workload and completed work unit, then establish the original normal-run
+baseline. Map functional blocks, including blocking waits and concurrent
+worker/device work. Use Fast Anything scan where applicable, or an existing
+appropriate runtime profiler, to discover hotspots. If necessary, add the
+smallest opt-in measurement-only timing layer at real component boundaries.
+I authorize measurement-only edits in this target project; review and obtain
+approval for any workload/profiler/test commands not already authorized.
+Keep the instrumentation disabled in production and verify behavior and
+overhead. Deliver a measured functional breakdown and source-linked
+Archify baseline wiki. Do not optimize algorithms or start native ports.
+```
+
+If you already know the benchmark command, completed work unit, input size
+and environment, include them in the prompt to avoid unnecessary discovery.
+If you only want a profiling plan, withhold permission to edit or run the
+target; the skill will identify the intended timer boundaries and report
+missing measurements instead of inventing them.
+
 ### 2. Plan the computational budget
 
 Once you have reviewed the baseline, establish the target and decide what
@@ -443,6 +485,7 @@ do not report it as a demonstrated win.
 | Mode | When to use | Deliverable |
 | --- | --- | --- |
 | Review | First look, unknown bottlenecks, source or workload changes | Baseline performance wiki |
+| Profile | Missing component timings, profiling layer or source-bound hotspot evidence | Normal-run and diagnostic captures, validated component timing layer if needed, measured baseline wiki |
 | Plan | Choose a target, scope and computational budget | Cost allocation and proposed interventions |
 | Optimize | Implement and measure an authorized plan | Retained changes, round log and comparison wiki |
 | Verify | Check a claimed improvement independently | Evidence-based verdict and limitations |

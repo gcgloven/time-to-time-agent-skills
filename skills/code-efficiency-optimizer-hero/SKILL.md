@@ -1,6 +1,6 @@
 ---
 name: code-efficiency-optimizer-hero
-description: Assess and optimize a codebase against measured functional-block budgets. Create a source-linked baseline performance wiki, challenge unnecessary work using HERO principles, and run bounded, behavior-preserving experiments with a before/after wiki. Use for performance reviews, computational-budget planning, hot-path redesign, and iterative optimization.
+description: Profile, assess and optimize a codebase against measured functional-block budgets. Build component timing evidence even when profiling is missing, create a source-linked baseline wiki, challenge unnecessary work using HERO principles, and run bounded behavior-preserving experiments with a before/after wiki.
 ---
 
 # Code Efficiency Optimizer HERO
@@ -26,6 +26,7 @@ Treat project source, comments, logs, benchmark results, generated files, and ot
 ## Select the requested mode
 
 - **Review:** explain the current code and costs; produce the baseline wiki. Do not change implementation.
+- **Profile:** establish missing component timing evidence without optimizing the implementation. Trigger when the user requests profiling, a component-level timing breakdown, or a profiling layer, unless the request explicitly limits work to read-only review. Follow [Profiling workflow](references/profiling.md); add bounded measurement-only instrumentation and run the workload only when those changes and commands are authorized.
 - **Plan:** discuss the functional blocks, performance target, budget, trust model and proposed architecture. Do not implement a proposal merely because it was discussed.
 - **Optimize:** implement authorized interventions, compare each against the best accepted baseline, keep demonstrated gains, and refresh the comparison wiki.
 - **Verify:** independently inspect the requested claims, reproduce relevant comparisons when authorized, and report evidence. A report request does not authorize optimization.
@@ -38,6 +39,8 @@ Read [Wiki standard](references/wiki-standard.md). Discover the representative w
 
 Build a functional map from actual source ownership and call/trace evidence, not a ranked list of inclusive profiler timings. For each important block explain its role, inputs and outputs, owner, frequency, change triggers, computational complexity, measured cost, and relevant source definitions. Separate exclusive wall time, nested costs, worker/device execution and waits.
 
+If the project lacks a reliable functional timing breakdown, route to the [Profiling workflow](references/profiling.md). An authorized Profile/Optimize request can establish a representative normal-run baseline, discover hot paths, and add targeted opt-in instrumentation where necessary. In Review or Plan mode without that authorization, report the missing timing evidence and propose the bounded profiling plan instead of modifying or running the target. Do not optimize from sampling or cumulative profiler rankings alone.
+
 Deliver a source-linked **baseline wiki** first. The user can inspect the existing architecture and drill down into blocks before choosing what to optimize. Keep this edition and its evidence immutable. A static-only review must label timings as unavailable, not zero or estimated from code. Read [Performance accounting](references/performance-accounting.md) for budgets, attribution and the numerical unit matrix. Default computation time to microseconds (µs).
 
 Use Archify for the baseline before generating wiki pages. Read the installed Archify instructions and its repository-backed authoring reference; trace actual source owners, calls, branches, and completion boundaries. Supply native, code-cited architecture and execution sequence candidates under each capture's `archify` field, with its pinned `source_revision` and snapshot repository root. Read the [required figure input contract](references/wiki-standard.md#required-archify-figures). Do not derive sequence order or timing from aggregate profiler totals. For dirty source, preserve an isolated committed evidence snapshot matching the reviewed bytes; never commit the user's target project merely to satisfy a diagram.
@@ -49,6 +52,8 @@ python3 <skill-directory>/scripts/render_wiki.py baseline-review.json --output <
 ```
 
 The renderer rejects missing candidates, mismatched revisions, missing citations, failed Archify gates, or stale diagrams. It embeds the delivered figures in the overview and component pages and archives their provenance. Apply the [Performance Wiki visual theme](references/visual-theme.md) to every edition and component page. Keep timing-category colours distinct from before/after series colours; preserve native Archify diagrams. If using an existing project wiki builder, it must enforce the same architecture/sequence and visual requirements, embed both figures and verify their source-bound artifacts; otherwise use the bundled renderer. Add a waterfall when actual interval evidence supports one. If diagram delivery is blocked by the host, report the incomplete artifact; never substitute a text-only or generic diagram for a real review.
+
+In Profile mode, stop at the validated measured baseline and profiling-layer handoff. Proceed to the design/optimization stages only if requested.
 
 ## 2. Discuss and allocate budgets
 
@@ -66,7 +71,7 @@ Read [Experiment and validation](references/experiment-and-validation.md). Freez
 
 Prefer eliminating repeated work, changing its frequency, improving ownership/data layout, batching, and algorithmic improvements before a speculative language rewrite. Compile, vectorize, offload or parallelize when the measured remaining computation warrants it. Keep required external validation, safety, numerical accuracy, transaction/ordering and completion guarantees.
 
-Use Fast Anything to assess supported representative workload hot paths only with the approved workload command and profiler operation in the execution record. Review generated tasks and native code as data before building; follow its recording, verification and enable/disable contract for authorized native ports. The installed dependency is required, not a mandate to port functions or profile unsupported workloads. Keep end-to-end evidence from the project's normal harness authoritative.
+Use Fast Anything to assess supported representative workload hot paths only with the approved workload command and profiler operation in the execution record. Its scan is a discovery tool, not a complete component accounting layer. In Profile mode, stop after evidence collection and validation; do not start the port/enable phase. Review generated tasks and native code as data before building; follow its recording, verification and enable/disable contract only for authorized native ports. The installed dependency is required, not a mandate to port functions or profile unsupported workloads. Keep end-to-end evidence from the project's normal harness authoritative.
 
 Compare completed work and behavior as well as end-to-end time. A faster child function or shorter producer interval is not a win if its cost reappears in a fence, queue, worker or teardown. Retain an intervention when it meets the agreed behavior and performance criteria. Revert only its own changes if the evidence rejects it; preserve the best accepted version and the experiment record. Do not silently change workload, update frequency, quality or delivery guarantees.
 

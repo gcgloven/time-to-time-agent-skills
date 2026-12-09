@@ -13,6 +13,15 @@
   entrypoint and scripts, workload, repetition/time limits, expected writes,
   network and privilege scope, authorization source):
 
+## Profiling evidence (when the timing breakdown is missing)
+
+- Uninstrumented normal-run capture and completed-work count:
+- Profiler, clock/scope, diagnostic capture, and source-bound hot functions:
+- Instrumentation source snapshot, enable/disable switch and changed files:
+- Exact timer boundaries, owner, exclusive/nested/overlap classification:
+- Normal versus instrumented overhead/variation and behavior parity:
+- Uncaptured wall or unmeasured components:
+
 ## Baseline architecture
 
 Link the source-backed component diagram or sequence. Identify actual owners,
