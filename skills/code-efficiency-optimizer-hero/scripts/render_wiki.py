@@ -5,6 +5,7 @@ import html
 import json
 import math
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 import archify_figures
@@ -132,7 +133,9 @@ ul{padding-left:1.3rem}li{margin:.35rem 0}
 .series-bar.series-after i,.series-swatch.series-after{background:var(--after)}
 .series-swatch{display:inline-block;width:.75rem;height:.75rem;border-radius:3px;vertical-align:baseline;margin-right:.3rem}
 .case-links{font-size:.88rem;margin:.75rem 0}.case-panel{margin:.8rem 0}
-.diagram{width:100%;height:420px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.diagram-slot{container-type:inline-size;min-width:0;margin:.7rem 0}
+.diagram{display:block;width:100%;height:auto;aspect-ratio:var(--diagram-width)/var(--diagram-height);border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+@supports(width:1cqw){.diagram{height:calc(max(0px,100cqw - 16px) * var(--diagram-ratio) + 22px)}}
 footer{border-top:1px solid var(--line);margin-top:2.5rem;padding-top:.9rem;color:var(--muted);font-size:.85rem}
 @media(max-width:560px){main{padding:1.4rem .8rem 3rem}.nav-inner{padding:.7rem .8rem}.nav-links{order:3;flex-basis:100%}.theme-toggle{margin-left:auto}th,td{padding:.5rem}.card{padding:.8rem}.series-rows{gap:.4rem;font-size:.85rem;grid-template-columns:max-content minmax(2rem,1fr) minmax(0,max-content)}.stage-cell{min-width:10rem}}
 """
@@ -189,6 +192,70 @@ THEME_CONTROLS = """
             } catch (_) {}
         }
     });
+})();
+"""
+
+# The native embed viewer has no outer toolbar/card scroll area. Its archived
+# SVG supplies the offline size; same-origin pages can refine the frame to the
+# actual drawing after fonts, layout and disclosure changes.
+DIAGRAM_CONTROLS = """
+(() => {
+    for (const frame of document.querySelectorAll('.diagram')) {
+        let observer = null;
+        let scheduled = false;
+        function fit() {
+            scheduled = false;
+            if (!frame.clientWidth) return;
+            try {
+                const doc = frame.contentDocument;
+                const container = doc && doc.querySelector('.diagram-container');
+                if (!container) return; // file:// may be opaque; keep intrinsic CSS size
+                const box = container.getBoundingClientRect();
+                if (!box.width || !box.height) return;
+                const style = frame.contentWindow.getComputedStyle(doc.body);
+                const bottom = parseFloat(style.paddingBottom) || 0;
+                const height = Math.ceil(box.bottom + bottom + 4);
+                if (height > 0 && Math.abs(frame.getBoundingClientRect().height - height) > 1) {
+                    frame.style.height = height + 'px';
+                }
+            } catch (_) { /* opaque or inaccessible frame: keep intrinsic size */ }
+        }
+        function schedule() {
+            if (!scheduled) { scheduled = true; requestAnimationFrame(fit); }
+        }
+        function connect() {
+            if (observer) observer.disconnect();
+            frame.style.removeProperty('height');
+            try {
+                const doc = frame.contentDocument;
+                const container = doc && doc.querySelector('.diagram-container');
+                if (container && window.ResizeObserver) {
+                    observer = new ResizeObserver(schedule);
+                    observer.observe(container);
+                }
+                if (doc && doc.fonts) doc.fonts.ready.then(schedule);
+            } catch (_) {}
+            schedule();
+        }
+        frame.addEventListener('load', connect);
+        if (window.ResizeObserver) {
+            // Observe width changes only, not the frame's own height.
+            let lastWidth = -1;
+            const widthObserver = new ResizeObserver(entries => {
+                const width = entries[0].contentRect.width;
+                if (width !== lastWidth) {
+                    lastWidth = width;
+                    frame.style.removeProperty('height');
+                    schedule();
+                }
+            });
+            widthObserver.observe(frame.parentElement);
+        }
+        for (let details = frame.closest('details'); details; details = details.parentElement.closest('details')) {
+            details.addEventListener('toggle', schedule);
+        }
+        connect();
+    }
 })();
 """
 
@@ -468,7 +535,8 @@ def document(title, body, prefix="", has_matrix=False):
             f'{body}'
             '<footer>Functional performance review · Offline evidence edition. '
             'Displayed claims depend on the supplied capture and its verification.</footer></main>'
-            f'<script id="wiki-theme-controls">{THEME_CONTROLS}</script></body></html>\n')
+            f'<script id="wiki-theme-controls">{THEME_CONTROLS}</script>'
+            f'<script id="wiki-diagram-controls">{DIAGRAM_CONTROLS}</script></body></html>\n')
 
 
 def timing_bar(ratio, kind="inline", *, legend=False):
@@ -516,16 +584,65 @@ def context_card(capture):
     )
 
 
-def figure_panel(capture, side, prefix="", *, compact=False):
+class DiagramGeometry(HTMLParser):
+    """Read the outer Archify drawing, not toolbar icons or inline script strings."""
+    def __init__(self):
+        super().__init__()
+        self.container_depth = 0
+        self.svg_seen = False
+        self.size = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "div":
+            if self.container_depth:
+                self.container_depth += 1
+            elif "diagram-container" in (attrs.get("class") or "").split():
+                self.container_depth = 1
+        if self.container_depth and not self.svg_seen and tag == "svg":
+            self.svg_seen = True
+            try:
+                values = [float(v) for v in re.split(r"[\s,]+", attrs.get("viewbox", "").strip())]
+                if (len(values) == 4 and all(math.isfinite(v) for v in values)
+                        and values[2] > 0 and values[3] > 0 and math.isfinite(values[3] / values[2])):
+                    self.size = (values[2], values[3])
+            except ValueError:
+                pass
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self.container_depth:
+            self.container_depth -= 1
+
+
+def figure_geometry(artifacts):
+    sizes = {}
+    for name, content in artifacts.items():
+        if not name.endswith(".html"):
+            continue
+        parser = DiagramGeometry()
+        parser.feed(content.decode("utf-8"))
+        parser.close()
+        if parser.size is None:
+            raise ValueError(f"Archify drawing has no valid outer SVG viewBox: {name}")
+        sizes[name] = parser.size
+    return sizes
+
+
+def figure_panel(capture, side, prefix="", *, compact=False, sizes=None):
     if "archify" not in capture:
         return '<p class="muted">Illustrative-only example: no source-backed Archify figures.</p>'
     result = ""
     for kind in archify_figures.KINDS:
         label = archify_figures.LABELS[kind]
-        href = f"{prefix}figures/{side}/{kind}.html"
+        path = f"figures/{side}/{kind}.html"
+        href = prefix + path
+        if not sizes or path not in sizes:
+            raise ValueError(f"Missing verified Archify drawing geometry: {path}")
+        width, height = sizes[path]
         title = f'{capture["label"]} — {label}'
-        frame = (f'<iframe class="diagram" loading="lazy" title="{esc(title)}" '
-                 f'src="{esc(href)}"></iframe>')
+        frame = (f'<div class="diagram-slot"><iframe class="diagram" loading="lazy" title="{esc(title)}" '
+                 f'src="{esc(href)}?embed=1" style="--diagram-width:{width:.8g};'
+                 f'--diagram-height:{height:.8g};--diagram-ratio:{height/width:.10g}"></iframe></div>')
         if compact:
             result += (f'<details class="panel"><summary>{esc(label)}</summary>'
                        f'<p>{link("Open full diagram", href)}</p>{frame}</details>')
@@ -534,7 +651,7 @@ def figure_panel(capture, side, prefix="", *, compact=False):
     return result
 
 
-def architecture(capture, side):
+def architecture(capture, side, sizes=None):
     blocks = blocks_by_id(capture)
     edges = []
     for edge in capture.get("flow", []):
@@ -547,7 +664,7 @@ def architecture(capture, side):
     return (
         f'<article class="card"><h3>{esc(capture["label"])}</h3>'
         + (f'<ul class="flow">{flow}</ul>' if flow else "<p>Execution relationships not supplied. See functional blocks.</p>")
-        + figure_panel(capture, side) + links(capture.get("diagrams")) + "</article>"
+        + figure_panel(capture, side, sizes=sizes) + links(capture.get("diagrams")) + "</article>"
     )
 
 
@@ -868,7 +985,7 @@ def summary_comparison(review, summaries):
             + table(["Metric", "Before", "After", "Δ", "Δ %"], rows))
 
 
-def overview(review, summaries, views=None):
+def overview(review, summaries, views=None, sizes=None):
     captures = [review["baseline"]] + ([review["treatment"]] if "treatment" in review else [])
     edition = "Before / after comparison" if len(captures) == 2 else "Baseline code review"
     body = (f'<p class="eyebrow">{edition}</p><h1>{esc(review["title"])}</h1>'
@@ -886,7 +1003,7 @@ def overview(review, summaries, views=None):
         body += f'<p>Working target: {time_value(review, review["target_ms_per_unit"], suffix=True)} / {esc(review["work_unit"])} (not measured).</p>'
     body += '<h2 id="conditions">Capture identity and conditions</h2><div class="grid">' + "".join(map(context_card, captures)) + "</div>"
     body += '<h2 id="architecture">Source-traced architecture and execution</h2><div class="grid">' + "".join(
-        architecture(c, side) for c, side in zip(captures, ("baseline", "treatment"))) + "</div>"
+        architecture(c, side, sizes) for c, side in zip(captures, ("baseline", "treatment"))) + "</div>"
     body += ('<h2 id="blocks">Functional breakdown</h2><p class="muted">Open a block for its ownership, cadence, complexity, source and detailed evidence. '
              'Only exclusive wall is additive. Nested and overlapping costs are not extra elapsed wall. '
              '— means unavailable or not comparable. Negative time deltas mean lower cost; positive means higher cost. '
@@ -916,7 +1033,7 @@ def source_detail(sources):
     return body or "<p>No source definitions supplied.</p>"
 
 
-def component_card(review, capture, result, key, side):
+def component_card(review, capture, result, key, side, sizes=None):
     block = blocks_by_id(capture).get(key)
     series = "before" if side == "baseline" else "after"
     body = f'<article class="card series-{series}"><h3>{esc(capture["label"])}</h3><span class="badge">{EVIDENCE[capture["evidence_kind"]]}</span>'
@@ -927,7 +1044,7 @@ def component_card(review, capture, result, key, side):
         body += f'<p>Working budget: {time_value(review, block["budget_ms_per_unit"], suffix=True)} / {esc(review["work_unit"])}</p>'
     body += fields((label, block.get(field)) for field, label in BLOCK_FIELDS)
     body += "<h3>Source definitions</h3>" + source_detail(block.get("sources", []))
-    body += "<h3>Capture architecture and execution context</h3>" + figure_panel(capture, side, "../", compact=True)
+    body += "<h3>Capture architecture and execution context</h3>" + figure_panel(capture, side, "../", compact=True, sizes=sizes)
     if block.get("profile"):
         body += '<details class="panel"><summary>Separate profile (not additional wall)</summary>' + fields(
             sorted(block["profile"].items())) + "</details>"
@@ -938,7 +1055,7 @@ def component_card(review, capture, result, key, side):
     return body + "</article>"
 
 
-def component(review, summaries, key):
+def component(review, summaries, key, sizes=None):
     base, after = review["baseline"], review.get("treatment")
     a = blocks_by_id(base).get(key)
     b = blocks_by_id(after).get(key) if after else None
@@ -952,14 +1069,14 @@ def component(review, summaries, key):
         body += series_comparison(review, x, y, allowed=block_comparable(review, a, b),
                                   label="Observed functional cost per completed unit")
     body += matrix_legend()
-    body += '<div class="grid">' + component_card(review, base, summaries[0], key, "baseline")
+    body += '<div class="grid">' + component_card(review, base, summaries[0], key, "baseline", sizes)
     if after:
-        body += component_card(review, after, summaries[1], key, "treatment")
+        body += component_card(review, after, summaries[1], key, "treatment", sizes)
     body += "</div>"
     return document(f"{title} — {review['title']}", body, "../")
 
 
-def build(review):
+def build(review, *, diagram_sizes=None):
     validate(review)
     # Canonical saved input makes freshness checks and regeneration independent of key order.
     canonical = json.dumps(review, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
@@ -972,15 +1089,17 @@ def build(review):
         views.append((meta, pair, prefix, summaries))
     files = {}
     for _, pair, prefix, summaries in views:
+        sizes = {name[len(prefix):]: size for name, size in (diagram_sizes or {}).items()
+                 if name.startswith(prefix)}
         files[prefix + "review.json"] = (
             json.dumps(pair, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
             if prefix else canonical
         )
-        files[prefix + "index.html"] = overview(pair, summaries, views if not prefix else None)
+        files[prefix + "index.html"] = overview(pair, summaries, views if not prefix else None, sizes=sizes)
         ids = list(blocks_by_id(pair["baseline"]))
         if "treatment" in pair:
             ids += [key for key in blocks_by_id(pair["treatment"]) if key not in ids]
-        files.update({prefix + f"components/{key}.html": component(pair, summaries, key) for key in ids})
+        files.update({prefix + f"components/{key}.html": component(pair, summaries, key, sizes) for key in ids})
     return files
 
 
@@ -998,7 +1117,8 @@ def write_review(review, output, *, check=False):
     for _, pair, prefix in case_views(review):
         diagrams.update({prefix + name: content for name, content in
                          archify_figures.artifacts(pair, output / prefix, existing=check or populated).items()})
-    files = {**diagrams, **{name: content.encode("utf-8") for name, content in build(review).items()}}
+    files = {**diagrams, **{name: content.encode("utf-8") for name, content in
+                           build(review, diagram_sizes=figure_geometry(diagrams)).items()}}
     if check:
         stale = [name for name, content in files.items()
                  if not (output / name).is_file() or (output / name).read_bytes() != content]

@@ -44,7 +44,9 @@ def review_with_captures(root, before="a" * 40, after="b" * 40):
 
 def fake_finalize(kind, capture, spec):
     spec_data = figures.json_bytes(spec)
-    html = f'<html>{kind} {capture["source_revision"]}</html>'.encode()
+    width, height = (1000, 600) if kind == "architecture" else (600, 1400)
+    html = (f'<html><body><svg viewBox="0 0 24 24"></svg>{kind} {capture["source_revision"]}'
+            f'<div class="diagram-container"><svg viewBox="0 0 {width} {height}"></svg></div></body></html>').encode()
     evidence = {key: {"sha256": figures.sha(data), "bytes": len(data)}
                 for key, data in (("specification", spec_data), ("artifact", html))}
     summary = {"ok": True, "command": "finalize", "type": kind, "status": "pass",
@@ -90,12 +92,32 @@ class ArchifyTests(unittest.TestCase):
             for side in ("baseline", "treatment"):
                 for kind in figures.KINDS:
                     path = f"figures/{side}/{kind}.html"
-                    self.assertIn(f'src="{path}"', (target / "index.html").read_text())
-                    self.assertIn(f'src="../{path}"', (target / "components/prepare.html").read_text())
+                    self.assertIn(f'src="{path}?embed=1"', (target / "index.html").read_text())
+                    self.assertIn(f'src="../{path}?embed=1"', (target / "components/prepare.html").read_text())
+                    self.assertIn(f'href="{path}"', (target / "index.html").read_text())
                     self.assertEqual(manifest["figures"][f"{side}/{kind}"]["renderer"], "archify")
             (target / "figures/treatment/sequence.html").write_text("modified")
             with self.assertRaisesRegex(ValueError, "stale artifact provenance"):
                 wiki.write_review(data, target, check=True)
+
+    def test_geometry_uses_native_drawing_not_toolbar_icon(self):
+        self.assertEqual(wiki.figure_geometry({"a.html": b'<svg viewBox="0 0 24 24"></svg><div class="diagram-container"><svg viewBox="0 0 800 1600"></svg></div>'}), {"a.html": (800, 1600)})
+        with self.assertRaisesRegex(ValueError, "no valid outer SVG viewBox"):
+            wiki.figure_geometry({"bad.html": b'<svg viewBox="0 0 24 24"></svg>'})
+        with self.assertRaisesRegex(ValueError, "no valid outer SVG viewBox"):
+            wiki.figure_geometry({"bad.html": b'<div class="diagram-container"></div><svg viewBox="0 0 24 24"></svg>'})
+
+    def test_height_varies_with_each_verified_native_drawing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = review_with_captures(tmp)
+            target = Path(tmp) / "edition"
+            with patch.object(figures, "finalize", side_effect=fake_finalize):
+                wiki.write_review(data, target)
+            for page in ("index.html", "components/prepare.html"):
+                text = (target / page).read_text()
+                self.assertIn("--diagram-width:1000;--diagram-height:600;--diagram-ratio:0.6", text)
+                self.assertIn("--diagram-width:600;--diagram-height:1400;--diagram-ratio:2.333333333", text)
+                self.assertNotIn("height:420px", text)
 
     def test_missing_manifest_or_failed_receipt_cannot_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -159,6 +181,16 @@ class ArchifyTests(unittest.TestCase):
             git("-c", "user.name=Test Fixture", "-c", "user.email=fixture@example.com", "commit", "-qm", "after")
             after = git("rev-parse", "HEAD")
             data = review_with_captures(root, before, after)
+            # Baseline iterates six example rows, producing a genuinely tall
+            # native sequence rather than testing only a compact canvas.
+            messages = []
+            for i in range(6):
+                y = 175 + i * 130
+                messages.extend([
+                    {"from": "app", "to": "normalize", "y": y, "label": f"normalize row {i+1}"},
+                    {"from": "normalize", "to": "app", "y": y+65, "label": "normalized", "variant": "return"},
+                ])
+            data["baseline"]["archify"]["sequence"]["messages"] = messages
             baseline = deepcopy(data)
             baseline.pop("treatment")
             baseline.pop("comparison")
@@ -176,6 +208,9 @@ class ArchifyTests(unittest.TestCase):
             for kind in figures.KINDS:
                 self.assertEqual(manifest["figures"][f"baseline/{kind}"]["source_revision"], before)
                 self.assertEqual(manifest["figures"][f"treatment/{kind}"]["source_revision"], after)
+            if os.environ.get("HERO_ARCHIFY_EMBED_BROWSER") == "1":
+                test = Path(__file__).with_name("test_archify_embed.cjs")
+                subprocess.run(["node", str(test), str(output)], check=True)
 
 
 if __name__ == "__main__":

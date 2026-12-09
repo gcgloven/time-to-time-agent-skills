@@ -232,7 +232,9 @@ source-only reviews. The bundled renderer uses Archify's native `finalize`
 command to generate source-cited architecture and execution sequence diagrams
 for each baseline and treatment capture before writing any wiki pages.
 Overview and component pages embed the diagrams; comparisons show the
-corresponding before/after diagrams. The renderer retains native candidates,
+corresponding before/after diagrams. The renderer uses Archify's native
+embed mode with responsive sizing from the delivered SVG, and links each
+full interactive viewer without modifying it. It retains native candidates,
 delivery receipts and a hashed figure manifest. Missing or stale figures
 fail `--check`. Browsing and checking an archived edition can be done offline.
 
@@ -273,6 +275,15 @@ two-revision diagram generation and verification integration test:
 
 ```sh
 HERO_ARCHIFY_INTEGRATION=1 python3 -B -m unittest discover -s tests -p test_archify_figures.py -v
+```
+
+With Chrome and Playwright Core available, the same integration can also
+test tall and wide embedded diagrams with both local-file and HTTP navigation:
+
+```sh
+HERO_ARCHIFY_INTEGRATION=1 HERO_ARCHIFY_EMBED_BROWSER=1 \
+HERO_PLAYWRIGHT_MODULE=/path/to/playwright-core HERO_CHROME_BIN=/path/to/chrome \
+python3 -B -m unittest discover -s tests -p test_archify_figures.py -v
 ```
 
 The optional browser smoke test requires Node, Playwright Core and a

@@ -74,10 +74,28 @@ source excerpts. Wide tables scroll within their container; the page itself
 must fit mobile widths. Use the same timing-cell renderer in the overview,
 case matrix and component cards.
 
+### Native diagrams
+
+Embed the original Archify delivery in its supported drawing mode
+(`?embed=1`). Calculate the responsive frame height from the actual outer
+SVG viewBox in the verified HTML, not from a fixed pixel height or an
+invented canvas. Refine the height from the native drawing's rendered
+container when same-origin access is available; respond to viewport changes
+and reopening component disclosures. For opaque local file URLs, retain the
+intrinsic width-to-height sizing. The wiki page should scroll normally,
+without an independently scrolling or clipped diagram window.
+
+Keep each unmodified standalone artifact linked as “Open full diagram” so
+all native controls, guided views, animations, source links and exports are
+available. The embedded drawing uses Archify's native embed presentation;
+do not reproduce or rewrite its viewer, toolbar or semantic geometry.
+
 ## Acceptance
 
 Generate a baseline, comparison and component pages and exercise both themes
 at desktop and mobile widths. Verify reload and navigation retention, exact
 computed timing and comparison colours, category labels, case-specific ratios,
 non-additive subtotals and evidence links. Preserve Archify provenance and
-report actual browser validation; synthetic examples remain clearly labelled.
+report actual browser validation; inspect tall and wide native diagrams on
+desktop/mobile and both local-file and served views. Synthetic examples
+remain clearly labelled.

@@ -135,6 +135,10 @@ architecture and sequence diagrams are required for every real capture,
 including static reviews and each case in a comparison. The builder finalizes
 the figures before publishing any pages, embeds them in the overview and
 in each component's capture-specific context, and provides full-view links.
+Use the [native diagram sizing contract](visual-theme.md#native-diagrams):
+embed the verified native drawing at its responsive intrinsic height and
+refine it on same-origin pages, rather than imposing a fixed-height nested
+scroll viewport. Preserve the original interactive standalone HTML.
 Keep images/styles/assets local; the rendered report does not require
 installed skills or a network connection to read.
 
