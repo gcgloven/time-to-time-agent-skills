@@ -38,6 +38,9 @@ time is the point.
 
 Examples ship in `templates/examples/`: `step.sequence.json`, `job.lifecycle.json`, and
 `generated-figures.example.json` for a timeline built from benchmark stage times.
+These are templates, not runnable examples of a specific repository. Replace their
+illustrative citations with real source references. A real build requires the
+pinned Archify dependency; the dependency check itself never launches Archify.
 
 ## The generated timeline
 
@@ -69,6 +72,9 @@ height follows the drawing's aspect ratio, so figures fill the column without in
 - `--no-figures` is allowed only for an explicitly user-approved text-only wiki (`figure_policy: "text-only"`, with `text_only_reason`). The default policy rejects a missing overview sequence diagram. The manifest records Archify-rendered output and hashes; older unmarked output is rebuilt.
 - The builder finds Archify through `ARCHIFY_BIN`, `"archify"` in wiki.json, or the usual skill
   folders (`.agents/skills`, `.claude/skills`, `.codex/skills`, in the repository or your home folder).
+  It verifies critical files against the immutable pin before launching the renderer;
+  a mismatched first registered copy or override fails instead of silently falling back.
+  Install or repair dependencies manually using the README guidance.
 
 ## Do not
 

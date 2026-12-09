@@ -18,8 +18,10 @@ one cool blue for instruments and measured highlights. It provides:
 - a status record at the foot of each page: pinned commit, number of citations, where it runs, human
   review, rebuild command.
 
-To give a project its own look, run Hallmark (`/hallmark redesign docs/wiki/src/site/wiki.css`, or its
+If the user requests a custom look and the pinned Hallmark is installed, read its
+verified skill instructions before using it (`/hallmark redesign docs/wiki/src/site/wiki.css`, or its
 build mode with a prompt describing an engineering wiki) and keep the class names the builder emits.
+If unavailable, retain the bundled theme; report that optional Hallmark lint was skipped.
 Keep the stamp comment on the first line of the CSS.
 
 ## Floor rules that matter for a wiki

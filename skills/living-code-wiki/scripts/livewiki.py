@@ -4,6 +4,7 @@
 Standard library only. Figures need Node.js and Archify; everything else needs Python 3.10+ and git.
 
   livewiki.py --wiki DIR init --title "Name"   scaffold DIR/src from the skill templates and vendor this script
+  livewiki.py deps                              read-only prerequisite check from the target project root
   livewiki.py [--wiki DIR] build [--force] [--no-figures]
   livewiki.py [--wiki DIR] check [--strict]      verify sources, outputs and reviews without rendering
   livewiki.py [--wiki DIR] stale                 list pages whose cited code changed since a person reviewed them
@@ -54,6 +55,29 @@ KATEX_CDN = "https://cdn.jsdelivr.net/npm/katex@0.16/dist"
 ABSOLUTE_PATH = re.compile(r"(?<![\w.])/(home|Users|sessions|root|mnt|private/var)/[A-Za-z0-9_.-]+/")
 PLACEHOLDER = re.compile(r"\[\[[^\]]*\]\]")
 SITE_ASSETS = ("wiki.css", "math.js", "figure.js")
+# Keep these pins inside the self-contained builder so vendoring or upgrading
+# src/livewiki.py does not require a second dependency file.
+DEPENDENCY_PINS = {
+    "archify": {
+        "repository": "tt-a1i/archify", "ref": "208acba8d412335185b2056fedf54b3405df43fb",
+        "directory": "archify", "version": "3.2.0", "entrypoint": "bin/archify.mjs",
+        "sha256": {
+            "SKILL.md": "93434ad579983f4cff639c2b7230c311e0785cc48a25b66b1498e1802be7de91",
+            "bin/archify.mjs": "3cebcee3fa339e3b98deacae8cb9a5570525e003d8823368d304d904ba9ceecd",
+            "schemas/architecture.schema.json": "aef992b585a18a4016b8207254fe43a6227b0d45322a1ba95e0f69a80fc8f8c1",
+            "schemas/sequence.schema.json": "97af565f8b6d8fbd4b5be40ddb52f4943accab2cf4f386d695e800d367dd4f89",
+            "schemas/common.schema.json": "3bb6bde1122ebc1d47f73cf12400015baa0c7e5650e5780b0e89773d7ead4def",
+        },
+    },
+    "hallmark": {
+        "repository": "Nutlope/hallmark", "ref": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+        "directory": "skills/hallmark", "version": "2.0.0", "entrypoint": "scripts/sloplint.mjs",
+        "sha256": {
+            "SKILL.md": "25a1ff92d925b2389e8409f42fb8ad7e033fceca8b5d1f07ed4ca4c28da53dc3",
+            "scripts/sloplint.mjs": "23fb94903ae0e3b709019380443163bdc50390a246911e3423b83695e4bc8037",
+        },
+    },
+}
 COMMENT_PREFIX = {
     "#": (".py", ".sh", ".bash", ".rb", ".pl", ".r", ".jl", ".yaml", ".yml", ".toml", ".cfg", ".ini", ".cmake", ".mk"),
     "//": (".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".cu", ".cuh", ".rs", ".go", ".js", ".mjs", ".ts", ".tsx",
@@ -83,6 +107,98 @@ def write_json(path, data):
 
 def run_git(root, *args):
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
+
+
+# ---------------------------------------------------------------- local dependency checking (never installs or launches tools)
+
+def dependency_roots(root):
+    roots = [Path(root) / name for name in (".agents/skills", ".claude/skills", ".codex/skills")]
+    if os.environ.get("CODEX_HOME"):
+        roots.append(Path(os.environ["CODEX_HOME"]).expanduser() / "skills")
+    roots += [Path.home() / name for name in (".agents/skills", ".claude/skills", ".codex/skills")]
+    if SCRIPT.parent.name == "scripts" and SKILL_DIR.parent.name == "skills":
+        roots.append(SKILL_DIR.parent)
+    return list(dict.fromkeys(path.resolve() for path in roots))
+
+
+def dependency_directory(name, root, *, override=None):
+    if override:
+        path = Path(override).expanduser()
+        if not path.is_absolute():
+            path = Path(root) / path
+        entry = Path(DEPENDENCY_PINS[name]["entrypoint"])
+        if path.name != entry.name or path.parent.name != entry.parent.name:
+            raise WikiError(f"{name}: override must point to the pinned package's {entry}")
+        return path.parent.parent.resolve()
+    for parent in dependency_roots(root):
+        folder = parent / name
+        if folder.exists() or folder.is_symlink():
+            return folder
+    return None
+
+
+def dependency_status(name, root, *, override=None):
+    pin = DEPENDENCY_PINS[name]
+    folder = dependency_directory(name, root, override=override)
+    if folder is None:
+        return False, f"missing pinned {name} {pin['version']} ({pin['ref'][:12]})", None
+    for file, expected in pin["sha256"].items():
+        path = folder / file
+        if not path.is_file():
+            return False, f"missing {path}", folder
+        if sha(path.read_bytes()) != expected:
+            return False, f"pin mismatch: {path} (expected {pin['version']} / {pin['ref'][:12]})", folder
+    return True, f"{folder} (critical files match {pin['ref'][:12]})", folder
+
+
+def manual_skill_hint(name):
+    pin = DEPENDENCY_PINS[name]
+    url = f"https://github.com/{pin['repository']}/tree/{pin['ref']}/{pin['directory']}"
+    return f"npx skills add {url} --skill {name} -a codex"
+
+
+def cmd_deps(args):
+    # This command deliberately avoids Paths/Context: those use Git and load
+    # project plugins. A preflight must never execute target project code.
+    root = Path.cwd()
+    config = {}
+    if args.wiki:
+        config = load_json(Path(args.wiki) / "src/wiki.json", {}) or {}
+    elif SCRIPT.parent.name == "src":
+        config = load_json(SCRIPT.parent / "wiki.json", {}) or {}
+    required_ok = True
+    for label, ready, detail, required in (
+        ("python", sys.version_info >= (3, 10), sys.version.split()[0], True),
+        ("git", bool(shutil.which("git")), shutil.which("git") or "Git required", True),
+        ("node", bool(shutil.which("node")), (shutil.which("node") or "Node.js 18+ required") +
+         " (presence only; confirm approved Node.js version separately)", not args.text_only),
+    ):
+        print(f"{'OK' if ready else 'BLOCKED' if required else 'OPTIONAL'}  {label}: {detail}", flush=True)
+        required_ok &= ready or not required
+    for name, required in (("archify", not args.text_only), ("hallmark", False)):
+        override = (os.environ.get("ARCHIFY_BIN") or config.get("archify")) if name == "archify" else None
+        try:
+            ready, detail, _ = dependency_status(name, root, override=override)
+        except (WikiError, OSError) as error:
+            ready, detail = False, str(error)
+        print(f"{'OK' if ready else 'BLOCKED' if required else 'OPTIONAL'}  {name}: {detail}", flush=True)
+        if not ready:
+            print(f"  Human-only setup after reviewing the pin: {manual_skill_hint(name)}")
+        required_ok &= ready or not required
+    print("Read-only dependency check. No downloads, installation, or tool execution. Hallmark is optional.")
+    if not required_ok:
+        print("Complete missing or mismatched required setup manually, then rerun deps.", file=sys.stderr)
+        return 1
+    return 0
+
+
+def archify_environment():
+    keys = ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+            "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "LC_CTYPE", "DISPLAY",
+            "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "ARCHIFY_CHROME")
+    env = {key: os.environ[key] for key in keys if key in os.environ}
+    env["ARCHIFY_UPDATE_CHECK_DISABLED"] = "1"
+    return env
 
 
 # ---------------------------------------------------------------- locations
@@ -1061,18 +1177,11 @@ def stages_html(ctx, current):
 # ---------------------------------------------------------------- figures (Archify)
 
 def find_archify(paths, config):
-    candidates = [os.environ.get("ARCHIFY_BIN"), config.get("archify")]
-    for base in (paths.root, Path.home()):
-        for folder in (".agents/skills", ".claude/skills", ".codex/skills"):
-            candidates.append(str(base / folder / "archify" / "bin" / "archify.mjs"))
-    candidates.append(str(SKILL_DIR.parent / "archify" / "bin" / "archify.mjs"))
-    for candidate in filter(None, candidates):
-        path = Path(candidate).expanduser()
-        if not path.is_absolute():
-            path = paths.root / path
-        if path.exists():
-            return path
-    return None
+    ready, detail, folder = dependency_status("archify", paths.root,
+        override=os.environ.get("ARCHIFY_BIN") or config.get("archify"))
+    if not ready:
+        raise WikiError(f"Archify dependency check failed: {detail}. Review the pinned source and run deps.")
+    return (folder / DEPENDENCY_PINS["archify"]["entrypoint"]).resolve()
 
 
 def bench_waterfall(ctx, figure_id, spec):
@@ -1165,15 +1274,17 @@ def resolve_figure(ctx, figure_id, spec):
 
 def render_figure(ctx, figure_id, kind, spec):
     archify = find_archify(ctx.paths, ctx.config)
-    if archify is None:
-        raise WikiError("figures need Archify: install the archify skill or set ARCHIFY_BIN to bin/archify.mjs "
-                        "(or build with --no-figures)")
+    node = shutil.which("node")
+    if not node:
+        raise WikiError("figures need a separately trusted Node.js 18+ runtime")
+    if spec["meta"]["quality_profile"] not in ("showcase", "standard"):
+        raise WikiError(f"figure {figure_id}: unsupported Archify quality profile")
     folder = ctx.paths.build / "figures" / figure_id / sha(json.dumps(spec, sort_keys=True))[:12]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{figure_id}.json").write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n")
-    result = subprocess.run(["node", str(archify), "finalize", kind, f"{figure_id}.json", f"{figure_id}.html",
+    result = subprocess.run([node, str(archify), "finalize", kind, f"{figure_id}.json", f"{figure_id}.html",
                              "--repo-root", str(ctx.paths.root), "--quality", spec["meta"]["quality_profile"], "--json"],
-                            cwd=folder, capture_output=True, text=True)
+                            cwd=folder, env=archify_environment(), capture_output=True, text=True, timeout=180)
     if result.returncode != 0:
         try:
             receipt = json.loads(result.stdout)
@@ -1659,6 +1770,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--wiki", help="the wiki folder (holds src/wiki.json)")
     sub = parser.add_subparsers(dest="command", required=True)
+    deps = sub.add_parser("deps", help="read-only pinned dependency check; never installs or launches tools")
+    deps.add_argument("--text-only", action="store_true", help="check for a separately user-approved text-only wiki")
     init = sub.add_parser("init", help="scaffold a new wiki from the skill templates")
     init.add_argument("--title", required=True)
     build = sub.add_parser("build", help="regenerate facts, figures and pages")
@@ -1673,9 +1786,11 @@ def main(argv=None):
     sign.add_argument("--no-figures", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.command == "deps":
+            return cmd_deps(args)
         paths = Paths(locate_wiki(args.wiki))
         {"init": cmd_init, "build": cmd_build, "check": cmd_check, "stale": cmd_stale, "sign": cmd_sign}[args.command](paths, args)
-    except WikiError as error:
+    except (WikiError, OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
