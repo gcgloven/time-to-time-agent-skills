@@ -42,9 +42,11 @@ runtime and reviewed source-bound candidates. The child process receives only
 local runtime/display configuration, not unrelated environment credentials or
 Node injection settings. Automatic Archify update-service checks are disabled
 for local rendering; review updates separately before changing the pin.
-Archived checks need no external
-renderer. The preflight only checks installed local files and metadata; never
-use a missing prerequisite as implicit permission to install it.
+Archived checks need no external renderer. The preflight only checks
+installed local files and metadata. Report missing or mismatched
+prerequisites to the user and pause work that requires them. Setup,
+installation, repair and upgrades are human-owned operations outside HERO;
+do not run or delegate the manual installation procedures in the README.
 
 ## Profiling and native optimization
 

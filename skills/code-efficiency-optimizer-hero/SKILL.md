@@ -15,7 +15,7 @@ Use the [dependency manifest](dependencies.json) and run a read-only preflight f
 python3 <skill-directory>/scripts/install.py --check
 ```
 
-Archify and Fast Anything (including its CLI) are required preinstalled integrations pinned in the manifest; Python 3.10+ and Node.js 18+ are required runtimes. The checker only inspects local files and metadata; it never installs, downloads, copies, or launches tools. Confirm the trusted Node path/version and the installed packages' provenance separately. If a dependency is missing or mismatched, report the exact pin and [installation guidance](README.md); installation is a separate user-authorized operation outside this workflow. Read the reviewed dependency skill when using its workflow. Availability does not authorize a native port, global rules change, or dependency upgrade.
+Archify and Fast Anything (including its CLI) are required preinstalled integrations pinned in the manifest; Python 3.10+ and Node.js 18+ are required runtimes. The checker only inspects local files and metadata; it never installs, downloads, copies, or launches tools. Confirm the trusted Node path/version and installed packages' provenance separately. If a dependency is missing or mismatched, report the exact pin and point the user to the [human-only installation guide](README.md#install-prerequisites-manually-human-only). Wait for the user to complete setup; do not execute or delegate dependency installation, repair, or upgrade within HERO. Read the reviewed dependency skill when using its workflow. Availability does not authorize a native port, global rules change, or dependency upgrade.
 
 ## Execution boundary
 
