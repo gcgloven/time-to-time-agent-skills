@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
+from install import check_skill, locate_skill, manifest, skill_roots
 
 KINDS = ("architecture", "sequence")
 LABELS = {"architecture": "Archify architecture", "sequence": "Archify execution sequence"}
@@ -45,6 +47,8 @@ def jobs(pair):
             if not isinstance(spec, dict) or spec.get("diagram_type") != kind:
                 raise ValueError(f"{side}: Archify {kind} candidate required")
             meta = spec.get("meta", {})
+            if meta.get("quality_profile", "showcase") not in ("showcase", "standard"):
+                raise ValueError(f"{side}: Archify {kind} quality_profile must be showcase or standard")
             if meta.get("repository", {}).get("revision") != revision:
                 raise ValueError(f"{side}: Archify {kind} repository revision must match source_revision")
             nodes = spec.get("components" if kind == "architecture" else "participants", [])
@@ -61,18 +65,27 @@ def jobs(pair):
 
 
 def find_archify():
-    override = os.environ.get("ARCHIFY_BIN")
-    if override:
-        candidates = [Path(override).expanduser()]
-    else:
-        roots = [Path.cwd() / ".agents/skills", Path.cwd() / ".codex/skills",
-                 Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "skills",
-                 Path.home() / ".agents/skills", Path(__file__).resolve().parents[2]]
-        candidates = [root / "archify/bin/archify.mjs" for root in roots]
-    for path in candidates:
-        if path.is_file():
-            return path.resolve()
-    raise ValueError("Archify is required; install it or set ARCHIFY_BIN to bin/archify.mjs")
+    item = next(item for item in manifest()["skills"] if item["name"] == "archify")
+    folder = locate_skill(item, skill_roots())
+    if folder is None:
+        raise ValueError("Pinned Archify is required; see dependencies.json")
+    ready, detail = check_skill(item, folder)
+    if not ready:
+        raise ValueError(f"Archify dependency check failed: {detail}")
+    return (folder / "bin/archify.mjs").resolve()
+
+
+def archify_environment():
+    """Pass only the local runtime/display configuration, not unrelated credentials."""
+    keys = ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+            "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "LC_CTYPE",
+            "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME",
+            "ARCHIFY_CHROME")
+    env = {key: os.environ[key] for key in keys if key in os.environ}
+    # The pinned renderer supports separate update checks; local wiki generation
+    # should not contact the update service without separate authorization.
+    env["ARCHIFY_UPDATE_CHECK_DISABLED"] = "1"
+    return env
 
 
 def verify_receipts(kind, spec_data, html_data, summary, delivery):
@@ -94,6 +107,9 @@ def verify_receipts(kind, spec_data, html_data, summary, delivery):
 def finalize(kind, capture, spec):
     """Use a native candidate and the actual pinned Git snapshot; never infer a trace."""
     archify = find_archify()
+    node = shutil.which("node")
+    if not node:
+        raise ValueError("Archify requires a separately trusted Node.js 18+ runtime")
     repo = Path(capture["archify"]["repo_root"]).expanduser().resolve()
     if not repo.is_dir():
         raise ValueError(f"Archify {kind}: source snapshot not found: {repo}")
@@ -102,9 +118,9 @@ def finalize(kind, capture, spec):
         work = Path(tmp)
         candidate = work / f"{kind}.json"
         candidate.write_bytes(spec_data)
-        proc = subprocess.run(["node", str(archify), "finalize", kind, candidate.name, f"{kind}.html",
+        proc = subprocess.run([node, str(archify), "finalize", kind, candidate.name, f"{kind}.html",
                                "--repo-root", str(repo), "--quality", spec["meta"]["quality_profile"], "--json"],
-                              cwd=work, capture_output=True, text=True, timeout=180)
+                              cwd=work, env=archify_environment(), capture_output=True, text=True, timeout=180)
         if proc.returncode:
             raise ValueError(f"Archify {kind} finalize failed: {(proc.stdout or proc.stderr)[-3500:]}")
         summary = json.loads(proc.stdout)

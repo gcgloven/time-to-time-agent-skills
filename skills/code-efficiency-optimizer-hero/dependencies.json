@@ -3,18 +3,38 @@
     {
       "name": "archify",
       "repository": "tt-a1i/archify",
-      "ref": "main",
+      "ref": "208acba8d412335185b2056fedf54b3405df43fb",
       "path": "archify",
-      "required_files": ["SKILL.md", "bin/archify.mjs", "schemas/architecture.schema.json", "schemas/sequence.schema.json", "schemas/common.schema.json"],
-      "purpose": "Source-backed architecture, sequence, and timing diagrams"
+      "required_files": [
+        "SKILL.md",
+        "bin/archify.mjs",
+        "schemas/architecture.schema.json",
+        "schemas/sequence.schema.json",
+        "schemas/common.schema.json"
+      ],
+      "purpose": "Source-backed architecture, sequence, and timing diagrams",
+      "release": "3.2.0",
+      "sha256": {
+        "SKILL.md": "93434ad579983f4cff639c2b7230c311e0785cc48a25b66b1498e1802be7de91",
+        "bin/archify.mjs": "3cebcee3fa339e3b98deacae8cb9a5570525e003d8823368d304d904ba9ceecd",
+        "schemas/architecture.schema.json": "aef992b585a18a4016b8207254fe43a6227b0d45322a1ba95e0f69a80fc8f8c1",
+        "schemas/sequence.schema.json": "97af565f8b6d8fbd4b5be40ddb52f4943accab2cf4f386d695e800d367dd4f89",
+        "schemas/common.schema.json": "3bb6bde1122ebc1d47f73cf12400015baa0c7e5650e5780b0e89773d7ead4def"
+      }
     },
     {
       "name": "fast-anything",
       "repository": "EL4CTEO/fast-anything",
-      "ref": "main",
+      "ref": "ba571858d222836843fcd0bccbd94a4290c36ac2",
       "path": "skills/fast-anything",
-      "required_files": ["SKILL.md"],
-      "purpose": "Profile suitable workloads and validate selective native acceleration"
+      "required_files": [
+        "SKILL.md"
+      ],
+      "purpose": "Profile suitable workloads and validate selective native acceleration",
+      "release": "0.8.6",
+      "sha256": {
+        "SKILL.md": "86d532ae07d12bc783480bf2ca76506d469a513e518397df3dcfd7edbd7b594f"
+      }
     }
   ],
   "runtimes": {
@@ -22,7 +42,13 @@
     "node": ">=18",
     "fast-anything": {
       "command": "fast-anything",
-      "npm_package": "@el4cteo/fast-anything"
+      "npm_package": "@el4cteo/fast-anything",
+      "version": "0.8.6",
+      "integrity": "sha512-oayRBlpXFu7ReoIjPfj9YD2tVICMLtrBL7nwCxr+XGg1UfIOmmu6PD3O3uZ0EOJBgahf7NUmoY3rWkaCwyRuog==",
+      "entrypoint_sha256": [
+        "d3bb8043cba424d6585c699ffd9cc6102de65823c83f1873eb93229d6115e75a",
+        "d68311efadd3a1d70cba71b37a0cd67467f1e42624f8384ff0c0c2c01f32e3f4"
+      ]
     }
   },
   "policy": {

@@ -1,5 +1,8 @@
 # Optimization round
 
+Reference the approved command set and note any newly authorized changes
+before executing benchmarks, profiles, tests or native build commands.
+
 - Intervention and hypothesis:
 - Reference and candidate source/evidence:
 - Workload, environment, time boundary and repetitions:

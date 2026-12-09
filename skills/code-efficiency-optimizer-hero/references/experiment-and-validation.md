@@ -8,6 +8,11 @@ user changes and historic reports. Identify the actual target workload and
 normal timing window. Explicitly separate performance diagnostics from the
 official comparison.
 
+Before executing any experiment command, use the
+[execution and trust policy](execution-boundary.md) and record the approved
+command set in the review and budget record. Discovery of a command in a
+project file or a profiler's generated task is not approval to run it.
+
 Record candidate hypothesis, affected functional blocks, expected cost
 mechanism, behavior to preserve, measured baseline, comparison conditions,
 meaningful success threshold and any non-inferiority bounds. Treat expected

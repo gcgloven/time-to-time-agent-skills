@@ -9,6 +9,9 @@
 - Baseline capture, commands, repeats, warm-up and measurement conditions:
 - Application target:
 - Experiment budget and authorized scope:
+- Approved command set (exact executable/arguments, working directory, reviewed
+  entrypoint and scripts, workload, repetition/time limits, expected writes,
+  network and privilege scope, authorization source):
 
 ## Baseline architecture
 

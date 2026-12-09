@@ -4,6 +4,8 @@ from copy import deepcopy
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -249,6 +251,16 @@ class CaseMatrixTests(unittest.TestCase):
 
 
 class ArtifactTests(unittest.TestCase):
+    def test_benchmark_command_is_provenance_data_not_execution_input(self):
+        review = fixture()
+        review["baseline"]["command"] = "untrusted-command-from-capture"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "edition"
+            with patch.object(subprocess, "run", side_effect=AssertionError("must not run benchmark command")):
+                wiki.write_review(review, target)
+                wiki.write_review(review, target, check=True)
+            self.assertIn("untrusted-command-from-capture", (target / "index.html").read_text())
+
     def test_real_review_requires_archify_before_writing(self):
         data = fixture()
         data["baseline"]["evidence_kind"] = "measured"
