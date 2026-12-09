@@ -1,4 +1,5 @@
 {
+  "figure_policy": "illustrative-only",
   "title": "Catalog import · functional performance review",
   "work_unit": "batch",
   "display_unit": "ms",
@@ -34,7 +35,8 @@
             "snippet": "batch = admit_batch(rows, settings)"
           }
         ],
-        "budget_ms_per_unit": 0.5
+        "budget_ms_per_unit": 0.5,
+        "timing_owner": "Caller (main thread)"
       },
       {
         "id": "prepare",
@@ -56,7 +58,8 @@
           }
         ],
         "budget_ms_per_unit": 0.8,
-        "notes": "Hypothesis: validate settings once and share the immutable result. Preserve empty-input and invalid-input behavior."
+        "notes": "Hypothesis: validate settings once and share the immutable result. Preserve empty-input and invalid-input behavior.",
+        "timing_owner": "Caller (main thread)"
       },
       {
         "id": "parse",
@@ -78,7 +81,8 @@
           }
         ],
         "parent": "prepare",
-        "notes": "Nested in descriptor preparation; do not add to elapsed wall again."
+        "notes": "Nested in descriptor preparation; do not add to elapsed wall again.",
+        "timing_owner": "Caller (main thread)"
       },
       {
         "id": "transform",
@@ -99,7 +103,8 @@
             "snippet": "normalized = [transform_row(row, rule) for row, rule in zip(rows, descriptors)]"
           }
         ],
-        "budget_ms_per_unit": 2.2
+        "budget_ms_per_unit": 2.2,
+        "timing_owner": "Caller (main thread)"
       },
       {
         "id": "format",
@@ -120,7 +125,8 @@
             "snippet": "payload = encode_records(normalized)"
           }
         ],
-        "budget_ms_per_unit": 0.9
+        "budget_ms_per_unit": 0.9,
+        "timing_owner": "Caller (main thread)"
       },
       {
         "id": "complete",
@@ -141,7 +147,9 @@
             "snippet": "writer.write(payload)\nwriter.finish()"
           }
         ],
-        "budget_ms_per_unit": 0.6
+        "budget_ms_per_unit": 0.6,
+        "timing_owner": "Caller (waiting for completion)",
+        "activity": "wait"
       },
       {
         "id": "writer-work",
@@ -162,7 +170,8 @@
             "snippet": "write_payload(payload)"
           }
         ],
-        "notes": "Worker time can overlap producer intervals. Exposed waiting is reported in Complete output."
+        "notes": "Worker time can overlap producer intervals. Exposed waiting is reported in Complete output.",
+        "timing_owner": "Output worker"
       }
     ],
     "flow": [

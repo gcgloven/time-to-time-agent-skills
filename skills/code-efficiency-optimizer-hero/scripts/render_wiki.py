@@ -7,6 +7,7 @@ import math
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
+import archify_figures
 
 KINDS = {
     "exclusive": "Exclusive wall",
@@ -34,42 +35,161 @@ SCALE = {
     "s": (0.001, "s"), "min": (1 / 60000, "min"), "h": (1 / 3600000, "h"),
 }
 CSS = """
-:root{color-scheme:light dark;--bg:#f3f6f8;--paper:#fff;--ink:#162938;
---muted:#536674;--line:#d7e0e6;--accent:#126b70;--soft:#e5f3f2;--warn:#835420;
---code:#eaf0f4;--shadow:0 2px 10px #23394b0b;font:16px/1.55 system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#101b24;--paper:#172631;--ink:#e5edf3;
---muted:#acbeca;--line:#344a59;--accent:#78d5ce;--soft:#203d43;--warn:#f5c77c;
---code:#12212c;--shadow:none}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
-main{max-width:1240px;margin:auto;padding:2.6rem 1.5rem 4rem}
-h1,h2,h3{line-height:1.22;overflow-wrap:anywhere}h1{font-size:clamp(1.8rem,4vw,2.8rem);margin:.4rem 0 1rem}
+:root {
+    color-scheme: light;
+    --paper: #f5f7fa;
+    --surface: #ffffff;
+    --ink: #172437;
+    --muted: #58677c;
+    --line: #dbe3ec;
+    --nav: #101e30;
+    --nav-text: #c7d4e4;
+    --blue: #1764c0;
+    --teal: #087f71;
+    --soft: #eaf4f3;
+    --code: #eef2f7;
+    --before: #8898ad;
+    --after: #1764c0;
+    --shadow: 0 10px 35px #15233a07;
+    font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #101923;
+    --surface: #162331;
+    --ink: #e5edf7;
+    --muted: #a9b9cc;
+    --line: #304052;
+    --nav: #0b131d;
+    --nav-text: #c7d4e4;
+    --blue: #7cb5ff;
+    --teal: #6fd2bc;
+    --soft: #153631;
+    --code: #213244;
+    --before: #8b9cb2;
+    --after: #7cb5ff;
+    --shadow: none;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}
+main{max-width:1320px;margin:auto;padding:2.2rem 1.5rem 4rem;min-width:0}
+h1,h2,h3,h4{line-height:1.22;overflow-wrap:anywhere}h1{font-size:clamp(1.8rem,4vw,2.8rem);margin:.4rem 0 1rem}
 h2{font-size:1.36rem;margin:2.2rem 0 .7rem}h3{font-size:1.08rem;margin:.8rem 0}
-p{margin:.65rem 0}a{color:var(--accent);text-underline-offset:.17em}
-a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.eyebrow{color:var(--accent);font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
-.muted,small{color:var(--muted)}.note{border-left:3px solid var(--accent);padding:.7rem 1rem;background:var(--soft);margin:1rem 0}
-.warning{border-color:var(--warn)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem;align-items:start}
-.card,details.panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:1rem;box-shadow:var(--shadow);min-width:0}
+p{margin:.65rem 0}a{color:var(--blue);text-underline-offset:.17em}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.wiki-nav{background:var(--nav);color:var(--nav-text)}
+.nav-inner{max-width:1320px;margin:auto;padding:.75rem 1.5rem;display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+.nav-brand{font-size:.85rem;font-weight:730;color:#fff;letter-spacing:.025em;white-space:nowrap}
+.nav-links{display:flex;align-items:center;gap:.55rem 1rem;flex:1;flex-wrap:wrap;min-width:0}
+.nav-links a{color:var(--nav-text);font-size:.85rem;text-decoration:none}.nav-links a:hover{text-decoration:underline;color:white}
+.theme-toggle{font:inherit;font-size:.83rem;white-space:nowrap;background:transparent;color:var(--nav-text);border:1px solid #899aad66;border-radius:6px;padding:.38rem .65rem;cursor:pointer}
+.eyebrow{color:var(--blue);font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+.muted,small{color:var(--muted)}.note{border-left:3px solid var(--blue);padding:.7rem 1rem;background:var(--surface);margin:1rem 0}
+.note.success{border-color:var(--teal);background:var(--soft)}.verified{color:var(--teal);font-weight:650}.warning{border-color:#c78324}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem;align-items:start}
+.card,details.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:1rem;box-shadow:var(--shadow);min-width:0}
 .card h3{margin-top:0}.big{font-size:1.9rem;font-weight:730;font-variant-numeric:tabular-nums}
+.card.series-before{border-top:4px solid var(--before)}.card.series-after{border-top:4px solid var(--after)}
 .badge{display:inline-block;font-size:.76rem;font-weight:650;border:1px solid var(--line);border-radius:5px;padding:.12rem .4rem;color:var(--muted)}
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.table-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:.91rem}th,td{text-align:left;padding:.65rem .8rem;border-bottom:1px solid var(--line);vertical-align:top}
-thead{background:var(--soft)}th{font-weight:650}td{font-variant-numeric:tabular-nums}tbody tr:last-child td{border-bottom:0}
+thead{background:var(--code)}th{font-weight:650}td{font-variant-numeric:tabular-nums}tbody tr:last-child td{border-bottom:0}
 td.num{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 dl{margin:.6rem 0}dt{font-size:.79rem;font-weight:680;color:var(--muted);margin-top:.65rem}dd{margin:.1rem 0;overflow-wrap:anywhere;white-space:pre-wrap}
 .flow{padding:.1rem 0;list-style:none}.flow li{padding:.45rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.arrow{color:var(--accent);padding:0 .3rem;font-weight:700}.tree-child{color:var(--muted);margin-right:.35rem}
+.arrow{color:var(--blue);padding:0 .3rem;font-weight:700}.tree-child{color:var(--muted);margin-right:.35rem}
 details.panel{margin:.55rem 0}summary{font-weight:640;cursor:pointer}
 pre{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:.85rem;overflow-x:auto;font-size:.81rem;white-space:pre}
 code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
-ul{padding-left:1.3rem}li{margin:.35rem 0}.bar{height:.6rem;background:var(--line);border-radius:4px;margin:.6rem 0;overflow:hidden}.fill{height:100%;background:var(--accent)}
+ul{padding-left:1.3rem}li{margin:.35rem 0}
+.stage-bar {
+    display: block;
+    width: 100%;
+    height: 7px;
+    border-radius: 9px;
+    background: #899aad55;
+    overflow: hidden;
+}
+.stage-bar i {
+    display: block;
+    height: 100%;
+    background: #377bc8;
+}
+.stage-bar-wait i { background: #c78324; }
+.stage-bar-parallel i {
+    background: repeating-linear-gradient(135deg, #377bc8 0 4px, #76a6dc 4px 8px);
+}
+.stage-bar-subtotal i { background: #6555a9; }
 .stage-cell{min-width:10.8rem}.stage-top{display:flex;justify-content:space-between;gap:.65rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-.stage-cell small,td>small{display:block;margin:.18rem 0}.stage-cell .bar{height:.43rem;margin:.35rem 0}
-.fill.wait{background:#ad7b2c}.fill.nested{background:var(--muted)}
-.fill.overlap{background:repeating-linear-gradient(135deg,var(--accent),var(--accent) 4px,var(--line) 4px,var(--line) 8px)}
+.stage-cell small,td>small{display:block;margin:.18rem 0}.stage-bar{margin:.35rem 0}
+.timing-legend{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:.8rem 0;font-size:.87rem}
+.legend-items{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.45rem 0}
+.legend-item{display:inline-flex;align-items:center;gap:.4rem}.legend-item .stage-bar{width:32px;margin:0;flex:none}
+.series-chart{margin:.85rem 0;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.series-rows{display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,max-content);gap:.5rem .7rem;align-items:center;margin:.65rem 0}
+.series-row{display:contents;font-variant-numeric:tabular-nums}.series-row strong{overflow-wrap:anywhere;text-align:right}
+.series-bar{height:12px;background:#899aad55;border-radius:6px;overflow:hidden}.series-bar i{display:block;height:100%}
+.series-bar.series-before i,.series-swatch.series-before{background:var(--before)}
+.series-bar.series-after i,.series-swatch.series-after{background:var(--after)}
+.series-swatch{display:inline-block;width:.75rem;height:.75rem;border-radius:3px;vertical-align:baseline;margin-right:.3rem}
 .case-links{font-size:.88rem;margin:.75rem 0}.case-panel{margin:.8rem 0}
+.diagram{width:100%;height:420px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 footer{border-top:1px solid var(--line);margin-top:2.5rem;padding-top:.9rem;color:var(--muted);font-size:.85rem}
-@media(max-width:560px){main{padding:1.4rem .8rem 3rem}th,td{padding:.5rem}.card{padding:.8rem}}
+@media(max-width:560px){main{padding:1.4rem .8rem 3rem}.nav-inner{padding:.7rem .8rem}.nav-links{order:3;flex-basis:100%}.theme-toggle{margin-left:auto}th,td{padding:.5rem}.card{padding:.8rem}.series-rows{gap:.4rem;font-size:.85rem;grid-template-columns:max-content minmax(2rem,1fr) minmax(0,max-content)}.stage-cell{min-width:10rem}}
+"""
+
+# Embedded identically in every offline page. Light is the initial default;
+# localStorage persists same-origin visits, and file-URL navigation carries the
+# selection explicitly because browser file storage need not be shared.
+THEME_INIT = """
+(() => {
+    const root = document.documentElement;
+    let stored = null;
+    try { stored = localStorage.getItem('hero-wiki-theme'); } catch (_) {}
+    const selected = new URL(location.href).searchParams.get('theme');
+    root.dataset.theme = (location.protocol === 'file:' && ['light','dark'].includes(selected))
+        ? selected : ['light','dark'].includes(stored) ? stored : 'light';
+})();
+"""
+THEME_CONTROLS = """
+(() => {
+    const root = document.documentElement;
+    const toggle = document.getElementById('theme-toggle');
+    function apply(theme) {
+        root.dataset.theme = theme;
+        toggle.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+        toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+        try { localStorage.setItem('hero-wiki-theme', theme); } catch (_) {}
+        if (location.protocol === 'file:') {
+            try {
+                const current = new URL(location.href);
+                current.searchParams.set('theme', theme);
+                history.replaceState(null, '', current.href);
+            } catch (_) {}
+            for (const link of document.querySelectorAll('a[data-theme-nav]')) {
+                const raw = link.dataset.themeHref || link.getAttribute('href');
+                if (!raw || /^[a-z]+:/i.test(raw) || raw.startsWith('/') || raw.startsWith('#') || raw.includes('figures/')) continue;
+                const target = new URL(raw, location.href);
+                if (target.protocol !== 'file:' || !target.pathname.endsWith('.html')) continue;
+                link.dataset.themeHref = raw;
+                target.searchParams.set('theme', theme);
+                link.href = target.href;
+            }
+        }
+    }
+    apply(root.dataset.theme);
+    toggle.addEventListener('click', () => apply(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+    window.addEventListener('storage', event => {
+        if (event.key === 'hero-wiki-theme' && ['light','dark'].includes(event.newValue)) apply(event.newValue);
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted && location.protocol !== 'file:') {
+            try {
+                const stored = localStorage.getItem('hero-wiki-theme');
+                if (['light','dark'].includes(stored)) apply(stored);
+            } catch (_) {}
+        }
+    });
+})();
 """
 
 
@@ -191,6 +311,7 @@ def case_views(review):
             "goal": case.get("goal", review["goal"]), "contract": case.get("contract", review["contract"]),
             "primary_case": info, "baseline": case["baseline"],
             "parent_matrix_href": "../../index.html#case-matrix",
+            "figure_policy": review.get("figure_policy", "required"),
         }
         for key in ("treatment", "comparison", "next_steps"):
             if key in case:
@@ -211,6 +332,7 @@ def validate(review):
             if not isinstance(meta[field], str) or not meta[field].strip():
                 raise ValueError(f"case {field} must be nonempty text")
         validate_pair(pair)
+        archify_figures.jobs(pair)
 
 
 def pool(capture):
@@ -297,9 +419,13 @@ def safe_href(value, prefix=""):
     return prefix + value
 
 
-def link(label, href=None, prefix=""):
+def link(label, href=None, prefix="", *, themed=False):
     target = safe_href(href, prefix)
-    return f'<a href="{esc(target)}">{esc(label)}</a>' if target else esc(label)
+    if not target:
+        return esc(label)
+    parts = urlsplit(target)
+    marker = ' data-theme-nav="true"' if themed and not parts.scheme and parts.path.endswith(".html") else ""
+    return f'<a href="{esc(target)}"{marker}>{esc(label)}</a>'
 
 
 def table(headers, rows):
@@ -331,20 +457,34 @@ def document(title, body, prefix="", has_matrix=False):
     items += [("Architecture", "index.html#architecture"), ("Functional blocks", "index.html#blocks"),
               ("Trials", "index.html#trials"), ("Verification", "index.html#verification"),
               ("Evidence (JSON)", "review.json")]
-    nav = " · ".join(link(label, href, prefix) for label, href in items)
+    nav = "".join(link(label, href, prefix, themed=True) for label, href in items)
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f"<title>{esc(title)}</title><style>{CSS}</style></head><body><main>"
-            f'<nav aria-label="Review navigation">{nav}</nav>{body}'
+            f'<title>{esc(title)}</title><script id="wiki-theme-init">{THEME_INIT}</script><style>{CSS}</style></head><body>'
+            '<nav class="wiki-nav" aria-label="Review navigation"><div class="nav-inner">'
+            f'<span class="nav-brand">Performance Wiki</span><div class="nav-links">{nav}</div>'
+            '<button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Dark mode</button>'
+            '</div></nav><main>'
+            f'{body}'
             '<footer>Functional performance review · Offline evidence edition. '
-            'Displayed claims depend on the supplied capture and its verification.</footer></main></body></html>\n')
+            'Displayed claims depend on the supplied capture and its verification.</footer></main>'
+            f'<script id="wiki-theme-controls">{THEME_CONTROLS}</script></body></html>\n')
 
 
-def capture_card(review, capture, result):
+def timing_bar(ratio, kind="inline", *, legend=False):
+    """Functional category colours never encode the before/after series."""
+    suffix = {"inline": "", "wait": " stage-bar-wait", "parallel": " stage-bar-parallel",
+              "subtotal": " stage-bar-subtotal"}[kind]
+    accessibility = 'aria-hidden="true"' if legend else f'role="img" aria-label="{fmt(ratio, digits=1)}% of case elapsed wall"'
+    return (f'<span class="stage-bar{suffix}" {accessibility}>'
+            f'<i style="width:{min(100, max(0, ratio)):.6f}%"></i></span>')
+
+
+def capture_card(review, capture, result, side):
     unit = review["work_unit"]
     content = f'<h3>{esc(capture["label"])}</h3><span class="badge">{EVIDENCE[capture["evidence_kind"]]}</span>'
     if result is None:
-        return f'<article class="card">{content}<p>No measured performance available.</p></article>'
+        return f'<article class="card series-{side}">{content}<p>No measured performance available.</p></article>'
     wall = result["wall"]
     share = 100 * result["exclusive"] / wall
     content += (
@@ -352,7 +492,7 @@ def capture_card(review, capture, result):
         f'<p>Throughput: {fmt(result["rate"])} completed units/s · {len(capture["runs"])} timed runs</p>'
         f'<p class="muted">Per-run wall/unit range: {time_value(review, result["range"][0])}–'
         f'{time_value(review, result["range"][1], suffix=True)}</p>'
-        f'<div class="bar" aria-label="Accounted disjoint wall"><div class="fill" style="width:{share:.6f}%"></div></div>'
+        + timing_bar(share, "subtotal") +
         f'<p>Disjoint wall accounted: {time_value(review, result["exclusive"], suffix=True)}'
         f' ({fmt(share)}%); unattributed or uncaptured: {time_value(review, result["residual"], suffix=True)} / {esc(unit)}</p>'
     )
@@ -361,33 +501,53 @@ def capture_card(review, capture, result):
         gap = wall - target
         content += (f'<p>Working target: {time_value(review, target, suffix=True)} / {esc(unit)}; '
                     f'{time_value(review, abs(gap), suffix=True)} {"above" if gap > 0 else "below or at"} target.</p>')
-    return f'<article class="card">{content}</article>'
+    return f'<article class="card series-{side}">{content}</article>'
 
 
 def context_card(capture):
     return (
         f'<article class="card"><h3>{esc(capture["label"])}</h3>'
-        + fields((("Source / snapshot", capture["source"]), ("Workload", capture["workload"]),
+        + fields((("Source / snapshot", capture["source"]),
+                  ("Pinned figure revision", capture.get("source_revision", "Illustrative only")),
+                  ("Workload", capture["workload"]),
                   ("Environment", capture["environment"]), ("Timing boundary", capture["timer_boundary"]),
                   ("Conditions", capture["conditions"]), ("Command", capture["command"])))
         + links(capture.get("evidence_links")) + "</article>"
     )
 
 
-def architecture(capture):
+def figure_panel(capture, side, prefix="", *, compact=False):
+    if "archify" not in capture:
+        return '<p class="muted">Illustrative-only example: no source-backed Archify figures.</p>'
+    result = ""
+    for kind in archify_figures.KINDS:
+        label = archify_figures.LABELS[kind]
+        href = f"{prefix}figures/{side}/{kind}.html"
+        title = f'{capture["label"]} — {label}'
+        frame = (f'<iframe class="diagram" loading="lazy" title="{esc(title)}" '
+                 f'src="{esc(href)}"></iframe>')
+        if compact:
+            result += (f'<details class="panel"><summary>{esc(label)}</summary>'
+                       f'<p>{link("Open full diagram", href)}</p>{frame}</details>')
+        else:
+            result += f'<h4>{esc(label)}</h4><p>{link("Open full diagram", href)}</p>{frame}'
+    return result
+
+
+def architecture(capture, side):
     blocks = blocks_by_id(capture)
     edges = []
     for edge in capture.get("flow", []):
         source, target = edge["from"], edge["to"]
-        start = link(blocks[source]["label"], f"components/{source}.html")
-        end = link(blocks[target]["label"], f"components/{target}.html")
+        start = link(blocks[source]["label"], f"components/{source}.html", themed=True)
+        end = link(blocks[target]["label"], f"components/{target}.html", themed=True)
         edges.append(f'<li>{start}<span class="arrow">→</span>{end}'
                      f' <span class="muted">{esc(edge.get("label", ""))}</span></li>')
     flow = "".join(edges)
     return (
         f'<article class="card"><h3>{esc(capture["label"])}</h3>'
         + (f'<ul class="flow">{flow}</ul>' if flow else "<p>Execution relationships not supplied. See functional blocks.</p>")
-        + links(capture.get("diagrams")) + "</article>"
+        + figure_panel(capture, side) + links(capture.get("diagrams")) + "</article>"
     )
 
 
@@ -409,22 +569,20 @@ def budget_text(review, a, b=None):
     return time_value(review, after if after is not None else before)
 
 
-def stage_numbers(review, value, result, timing, bar_kind="exclusive"):
+def stage_numbers(review, value, result, timing, bar_kind="inline"):
     """A case cell: mean trial total, full-case wall ratio, pooled per-unit cost."""
     if value is None or result is None:
         return f'<div class="stage-cell">—<small>Timing unavailable</small><small>{esc(timing)}</small></div>'
     unit = review.get("display_unit", DEFAULT_UNIT)
     mean_total = value * result["units"] / result["repetitions"]
     ratio = 100 * value / result["wall"]
-    kind = bar_kind if bar_kind in ("wait", "nested", "overlap") else "exclusive"
     amount = time_value(review, mean_total, suffix=True, digits=0 if unit in ("us", "ns") else 3)
     per_unit = time_value(review, value, suffix=True, digits=1 if unit in ("us", "ns") else 3)
     return (
         f'<div class="stage-cell"><div class="stage-top"><strong>{amount}</strong>'
         f'<span>{fmt(ratio, digits=1)}%</span></div>'
-        f'<div class="bar" aria-label="{fmt(ratio, digits=1)}% of case elapsed wall">'
-        f'<div class="fill {kind}" style="width:{min(100, ratio):.6f}%"></div></div>'
-        f'<small>{per_unit}/{esc(review["work_unit"])}</small><small>{esc(timing)}</small></div>'
+        + (timing_bar(ratio, bar_kind) if bar_kind is not None else "")
+        + f'<small>{per_unit}/{esc(review["work_unit"])}</small><small>{esc(timing)}</small></div>'
     )
 
 
@@ -432,38 +590,57 @@ def stage_cell(review, capture, result, block, detail_href=None):
     if block is None:
         return '<div class="stage-cell">—<small>No corresponding block</small></div>'
     kind = block["kind"]
-    timing = KINDS[kind]
-    bar_kind = kind
-    if kind == "exclusive" and block.get("activity") == "wait":
-        timing = "Explicit blocking · exclusive wall"
-        bar_kind = "wait"
-    elif kind == "nested" and block.get("parent"):
-        timing += " · inside " + blocks_by_id(capture)[block["parent"]]["label"]
+    waiting = block.get("activity") == "wait"
+    bar_kind = "parallel" if kind == "overlap" else "wait" if waiting else "inline"
+    if kind == "exclusive":
+        timing = "Explicit blocking · exclusive wall" if waiting else "Inline computation · exclusive wall"
+    elif kind == "nested":
+        parent = blocks_by_id(capture).get(block.get("parent"))
+        timing = ("Explicit blocking" if waiting else "Inline computation") + " · nested / inclusive · non-additive"
+        timing += " · inside " + parent["label"] if parent else " · enclosing scope not supplied"
     elif kind == "overlap":
-        timing += " · non-additive wall ratio"
-    if block.get("timing_owner"):
-        timing += " · " + block["timing_owner"]
+        timing = "Concurrent / overlapping work · non-additive wall ratio"
+        if waiting:
+            timing += " · concurrent wait"
+        if block.get("parent"):
+            timing += " · inside " + blocks_by_id(capture)[block["parent"]]["label"]
+    else:
+        timing = KINDS[kind]
+    timing = (block.get("timing_owner") or "Timing owner not supplied") + " · " + timing
     body = stage_numbers(review, stage_value(result, block["id"]), result, timing, bar_kind)
     if detail_href:
         if "budget_ms_per_unit" in block:
             budget = time_value(review, block["budget_ms_per_unit"], suffix=True)
             body += f'<small>Budget: {budget}/{esc(review["work_unit"])}</small>'
-        body += "<small>" + link("Component details", detail_href) + "</small>"
+        body += "<small>" + link("Component details", detail_href, themed=True) + "</small>"
     return body
 
 
 def elapsed_cell(review, result, key):
-    label = "Total elapsed wall" if key == "wall" else "Unattributed / uncaptured wall"
-    return stage_numbers(review, result[key] if result else None, result, label)
+    if key == "exclusive":
+        return stage_numbers(review, result[key] if result else None, result,
+                             "Subtotal of known disjoint stages · non-additive", "subtotal")
+    label = ("Total elapsed wall · case denominator" if key == "wall" else
+             "Unattributed / uncaptured wall · timing category unknown")
+    return stage_numbers(review, result[key] if result else None, result, label, None)
 
 
 def matrix_legend():
-    return ('<p class="muted">Each cell shows <strong>mean timed-run total</strong>, '
+    items = (("inline", "Solid blue · inline computation"), ("wait", "Orange · blocking / synchronization / waiting"),
+             ("parallel", "Striped blue · overlapping worker / device execution"),
+             ("subtotal", "Purple · subtotal of previously measured stages (non-additive)"))
+    swatches = "".join(
+        f'<span class="legend-item">{timing_bar(100, kind, legend=True)}<span>{esc(label)}</span></span>'
+        for kind, label in items)
+    swatches += '<span class="legend-item"><span class="stage-bar" aria-hidden="true"></span>Grey · unfilled track</span>'
+    return ('<div class="timing-legend"><strong>Functional timing legend</strong>'
+            '<p>Each cell shows <strong>mean timed-run total</strong>, '
             '<strong>% of its full case elapsed wall</strong>, and pooled time per completed unit. '
-            'Teal: exclusive elapsed work; amber: explicit blocking; gray: nested/inclusive; '
-            'striped: overlapping work. Nested and overlapping ratios are non-additive '
-            '(overlap may exceed 100%; bars are capped). — means unavailable or not comparable. '
-            'Negative time deltas mean lower measured time; budgets are goals.</p>')
+            'Bar length is case-wall share; colour identifies work type, not implementation, hardware or quality.</p>'
+            f'<div class="legend-items">{swatches}</div>'
+            '<p class="muted">Nested/inclusive timings, overlapping ratios and subtotals are non-additive. '
+            'Overlap may exceed 100%; bars are capped. Total and unattributed wall are labelled aggregates, not work categories. '
+            '— means unavailable or not comparable. Negative time deltas mean lower measured time; budgets are goals.</p></div>')
 
 
 def block_table(review, summaries):
@@ -476,7 +653,7 @@ def block_table(review, summaries):
     for key in ids:
         a, b = aa.get(key), bb.get(key)
         block = b or a
-        label = link(block["label"], f"components/{key}.html")
+        label = link(block["label"], f"components/{key}.html", themed=True)
         if block.get("parent"):
             parent = (bb if b else aa)[block["parent"]]
             label = f'<span class="tree-child">↳ {esc(parent["label"])} /</span> ' + label
@@ -489,7 +666,7 @@ def block_table(review, summaries):
                          delta, pct, budget_text(review, a, b)])
         else:
             rows.append([label, left, budget_text(review, a), esc(a.get("frequency", "Not supplied"))])
-    for key, label in (("residual", "Unattributed / uncaptured wall"), ("wall", "Total elapsed wall")):
+    for key, label in (("exclusive", "Known disjoint wall subtotal"), ("residual", "Unattributed / uncaptured wall"), ("wall", "Total elapsed wall")):
         left = elapsed_cell(review, summaries[0], key)
         if after:
             x = summaries[0][key] if summaries[0] else None
@@ -508,7 +685,9 @@ def block_table(review, summaries):
     else:
         headers = ["Functional block", f"Cost ({unit}/unit)",
                    f"Working budget ({unit}/unit)", "Frequency"]
-    return matrix_legend() + table(headers, rows)
+    return (matrix_legend() + '<details class="panel functional-panel" open>'
+            '<summary>Functional timings and budgets</summary>'
+            + table(headers, rows) + '</details>')
 
 
 def aligned_blocks(capture):
@@ -525,7 +704,7 @@ def case_matrix(views):
     for index, (group, cases) in enumerate(groups.items()):
         columns, labels, navigation = [], {}, []
         for meta, review, prefix, summaries in cases:
-            navigation.append(link(meta["label"], prefix + "index.html"))
+            navigation.append(link(meta["label"], prefix + "index.html", themed=True))
             captures = [review["baseline"]] + ([review["treatment"]] if "treatment" in review else [])
             reference_blocks = aligned_blocks(review["baseline"])
             for revision, (capture, result) in enumerate(zip(captures, summaries)):
@@ -554,7 +733,7 @@ def case_matrix(views):
                             cell += f'<small>vs before: {delta}/{esc(review["work_unit"])} ({pct})</small>'
                 cells.append(cell)
             rows.append(cells)
-        for key, label in (("residual", "Unattributed / uncaptured wall"), ("wall", "Total elapsed wall")):
+        for key, label in (("exclusive", "Known disjoint wall subtotal"), ("residual", "Unattributed / uncaptured wall"), ("wall", "Total elapsed wall")):
             cells = [f"<strong>{label}</strong>"]
             for _, review, _, _, result, _, revision, _, base_result in columns:
                 cell = elapsed_cell(review, result, key)
@@ -619,8 +798,11 @@ def metrics_table(review):
 def checks_card(capture):
     content = f'<article class="card"><h3>{esc(capture["label"])}</h3>'
     checks = capture.get("checks", [])
+    def result_label(value):
+        text = esc(value)
+        return f'<span class="verified">{text}</span>' if str(value).strip().lower() in ("pass", "passed", "verified") else text
     content += table(["Check", "Result", "Evidence"],
-                     [[esc(c["label"]), esc(c["result"]), esc(c["evidence"])] for c in checks]
+                     [[esc(c["label"]), result_label(c["result"]), esc(c["evidence"])] for c in checks]
                      ) if checks else "<p>No behavior checks supplied.</p>"
     return content + "<h3>Limitations</h3>" + (listing(capture.get("limitations")) or "<p>None supplied.</p>") + "</article>"
 
@@ -632,15 +814,31 @@ def comparison_note(review, summaries):
     comparison = review["comparison"]
     label = {"matched": "Matched conditions", "historical": "Historical / different conditions",
              "unassessed": "Comparability unassessed"}[comparison["status"]]
-    content = f'<div class="note"><strong>{label}.</strong> {esc(comparison["reason"])}'
+    verified_gain = (can_compare(review) and a and b and b["wall"] < a["wall"]
+                     and review["baseline"]["evidence_kind"] == "measured")
+    content = f'<div class="note{" success" if verified_gain else ""}"><strong>{label}.</strong> {esc(comparison["reason"])}'
     if can_compare(review) and a and b:
         delta, pct = difference(a["wall"], b["wall"], lambda v: time_value(review, v, suffix=True))
         content += f'<p>Wall change per unit: {delta} ({pct}); pooled throughput ratio: {fmt(b["rate"]/a["rate"])}×.</p>'
     else:
         content += "<p>Comparable deltas and speedup are withheld.</p>"
     if comparison.get("baseline_href"):
-        content += "<p>" + link("Open the preserved baseline edition", comparison["baseline_href"]) + "</p>"
+        content += "<p>" + link("Open the preserved baseline edition", comparison["baseline_href"], themed=True) + "</p>"
     return content + "</div>"
+
+
+def series_comparison(review, before, after, *, allowed, label):
+    """Comparison series use their own palette and scale, not case-wall shares."""
+    if not allowed or before is None or after is None:
+        return ""
+    max_value = max(before, after)
+    body = f'<div class="series-chart"><strong>{esc(label)}</strong><div class="series-rows">'
+    for side, name, value in (("before", "Before", before), ("after", "Latest / after", after)):
+        width = 100 * value / max_value if max_value else 0
+        body += (f'<div class="series-row"><span><i class="series-swatch series-{side}" aria-hidden="true"></i>{name}</span>'
+                 f'<span class="series-bar series-{side}" aria-hidden="true"><i style="width:{width:.6f}%"></i></span>'
+                 f'<strong>{time_value(review, value, suffix=True)}/{esc(review["work_unit"])}</strong></div>')
+    return body + '</div><small>Series bars scale to the larger observed value; their colours identify before/after, not timing categories.</small></div>'
 
 
 def summary_comparison(review, summaries):
@@ -664,7 +862,10 @@ def summary_comparison(review, summaries):
         compatible = can_compare(review) and (key in ("wall", "rate") or same_partition)
         delta, pct = difference(x, y, formatter, allowed=compatible)
         rows.append([label, formatter(x), formatter(y), delta, pct])
-    return '<h2 id="comparison">Side-by-side benchmark</h2>' + table(["Metric", "Before", "After", "Δ", "Δ %"], rows)
+    return ('<h2 id="comparison">Side-by-side benchmark</h2>'
+            + series_comparison(review, a["wall"] if a else None, b["wall"] if b else None,
+                                allowed=can_compare(review), label="Observed elapsed wall per completed unit")
+            + table(["Metric", "Before", "After", "Δ", "Δ %"], rows))
 
 
 def overview(review, summaries, views=None):
@@ -673,9 +874,9 @@ def overview(review, summaries, views=None):
     body = (f'<p class="eyebrow">{edition}</p><h1>{esc(review["title"])}</h1>'
             f'<p>{esc(review["goal"])}</p><div class="note"><strong>Behavior contract:</strong> {esc(review["contract"])}</div>')
     if review.get("parent_matrix_href"):
-        body += '<p>' + link("Return to all case comparisons", review["parent_matrix_href"]) + "</p>"
-    body += '<div class="grid">' + "".join(capture_card(review, c, s)
-                                          for c, s in zip(captures, summaries)) + "</div>"
+        body += '<p>' + link("Return to all case comparisons", review["parent_matrix_href"], themed=True) + "</p>"
+    body += '<div class="grid">' + "".join(capture_card(review, c, s, side)
+                                          for c, s, side in zip(captures, summaries, ("before", "after"))) + "</div>"
     body += comparison_note(review, summaries)
     body += summary_comparison(review, summaries)
     if views and len(views) > 1:
@@ -684,7 +885,8 @@ def overview(review, summaries, views=None):
     if "target_ms_per_unit" in review and not any(summaries):
         body += f'<p>Working target: {time_value(review, review["target_ms_per_unit"], suffix=True)} / {esc(review["work_unit"])} (not measured).</p>'
     body += '<h2 id="conditions">Capture identity and conditions</h2><div class="grid">' + "".join(map(context_card, captures)) + "</div>"
-    body += '<h2 id="architecture">Source-traced architecture</h2><div class="grid">' + "".join(map(architecture, captures)) + "</div>"
+    body += '<h2 id="architecture">Source-traced architecture and execution</h2><div class="grid">' + "".join(
+        architecture(c, side) for c, side in zip(captures, ("baseline", "treatment"))) + "</div>"
     body += ('<h2 id="blocks">Functional breakdown</h2><p class="muted">Open a block for its ownership, cadence, complexity, source and detailed evidence. '
              'Only exclusive wall is additive. Nested and overlapping costs are not extra elapsed wall. '
              '— means unavailable or not comparable. Negative time deltas mean lower cost; positive means higher cost. '
@@ -714,31 +916,25 @@ def source_detail(sources):
     return body or "<p>No source definitions supplied.</p>"
 
 
-def component_card(review, capture, result, key):
+def component_card(review, capture, result, key, side):
     block = blocks_by_id(capture).get(key)
-    body = f'<article class="card"><h3>{esc(capture["label"])}</h3><span class="badge">{EVIDENCE[capture["evidence_kind"]]}</span>'
+    series = "before" if side == "baseline" else "after"
+    body = f'<article class="card series-{series}"><h3>{esc(capture["label"])}</h3><span class="badge">{EVIDENCE[capture["evidence_kind"]]}</span>'
     if block is None:
         return body + "<p>Block unavailable in this capture; absence is not a zero-cost measurement.</p></article>"
-    value = stage_value(result, key)
-    body += f'<p class="big">{time_value(review, value, suffix=True)}<small> / {esc(review["work_unit"])}</small></p>'
-    body += f'<p>Timing class: {KINDS[block["kind"]]}</p>'
-    if result and value is not None:
-        timing = "share of case wall" if block["kind"] == "exclusive" else "non-additive ratio of case wall"
-        body += (f'<p>Mean trial total: {time_value(review, value * result["units"] / result["repetitions"], suffix=True)}; '
-                 f'{fmt(100 * value / result["wall"], digits=1)}% {timing}.</p>')
-    if block.get("timing_owner"):
-        body += f'<p>Timing owner: {esc(block["timing_owner"])}</p>'
+    body += stage_cell(review, capture, result, block)
     if "budget_ms_per_unit" in block:
         body += f'<p>Working budget: {time_value(review, block["budget_ms_per_unit"], suffix=True)} / {esc(review["work_unit"])}</p>'
     body += fields((label, block.get(field)) for field, label in BLOCK_FIELDS)
     body += "<h3>Source definitions</h3>" + source_detail(block.get("sources", []))
+    body += "<h3>Capture architecture and execution context</h3>" + figure_panel(capture, side, "../", compact=True)
     if block.get("profile"):
         body += '<details class="panel"><summary>Separate profile (not additional wall)</summary>' + fields(
             sorted(block["profile"].items())) + "</details>"
     children = [b for b in capture["blocks"] if b.get("parent") == key]
     if children:
         body += "<h3>Nested responsibilities</h3><ul>" + "".join(
-            f'<li>{link(b["label"], b["id"] + ".html")}</li>' for b in children) + "</ul>"
+            f'<li>{link(b["label"], b["id"] + ".html", themed=True)}</li>' for b in children) + "</ul>"
     return body + "</article>"
 
 
@@ -753,9 +949,12 @@ def component(review, summaries, key):
         delta, pct = difference(x, y, lambda v: time_value(review, v, suffix=True),
                                 allowed=block_comparable(review, a, b))
         body += f'<p class="note">Change per completed unit: {delta} ({pct}). {esc(review["comparison"]["reason"])}</p>'
-    body += '<div class="grid">' + component_card(review, base, summaries[0], key)
+        body += series_comparison(review, x, y, allowed=block_comparable(review, a, b),
+                                  label="Observed functional cost per completed unit")
+    body += matrix_legend()
+    body += '<div class="grid">' + component_card(review, base, summaries[0], key, "baseline")
     if after:
-        body += component_card(review, after, summaries[1], key)
+        body += component_card(review, after, summaries[1], key, "treatment")
     body += "</div>"
     return document(f"{title} — {review['title']}", body, "../")
 
@@ -786,22 +985,30 @@ def build(review):
 
 
 def write_review(review, output, *, check=False):
-    files = build(review)
+    validate(review)
     output = Path(output)
+    populated = output.exists() and any(output.iterdir())
+    if populated and not check:
+        saved = output / "review.json"
+        canonical = archify_figures.json_bytes(review)
+        if not saved.is_file() or saved.read_bytes() != canonical:
+            raise ValueError("Output already contains a different edition; choose a fresh directory to preserve it")
+    # Every capture of every case must succeed before publishing any wiki pages.
+    diagrams = {}
+    for _, pair, prefix in case_views(review):
+        diagrams.update({prefix + name: content for name, content in
+                         archify_figures.artifacts(pair, output / prefix, existing=check or populated).items()})
+    files = {**diagrams, **{name: content.encode("utf-8") for name, content in build(review).items()}}
     if check:
         stale = [name for name, content in files.items()
-                 if not (output / name).is_file() or (output / name).read_text(encoding="utf-8") != content]
+                 if not (output / name).is_file() or (output / name).read_bytes() != content]
         if stale:
             raise ValueError("Missing or stale generated artifacts: " + ", ".join(stale))
         return len(files)
-    if output.exists() and any(output.iterdir()):
-        saved = output / "review.json"
-        if not saved.is_file() or saved.read_text(encoding="utf-8") != files["review.json"]:
-            raise ValueError("Output already contains a different edition; choose a fresh directory to preserve it")
     for name, content in files.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        path.write_bytes(content)
     return len(files)
 
 

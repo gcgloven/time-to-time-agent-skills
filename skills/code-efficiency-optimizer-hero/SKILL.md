@@ -34,13 +34,15 @@ Build a functional map from actual source ownership and call/trace evidence, not
 
 Deliver a source-linked **baseline wiki** first. The user can inspect the existing architecture and drill down into blocks before choosing what to optimize. Keep this edition and its evidence immutable. A static-only review must label timings as unavailable, not zero or estimated from code. Read [Performance accounting](references/performance-accounting.md) for budgets, attribution and the numerical unit matrix. Default computation time to microseconds (µs).
 
-Use an existing suitable wiki builder or, for a portable offline report, the bundled standard-library renderer:
+Use Archify for the baseline before generating wiki pages. Read the installed Archify instructions and its repository-backed authoring reference; trace actual source owners, calls, branches, and completion boundaries. Supply native, code-cited architecture and execution sequence candidates under each capture's `archify` field, with its pinned `source_revision` and snapshot repository root. Read the [required figure input contract](references/wiki-standard.md#required-archify-figures). Do not derive sequence order or timing from aggregate profiler totals. For dirty source, preserve an isolated committed evidence snapshot matching the reviewed bytes; never commit the user's target project merely to satisfy a diagram.
+
+Use the bundled renderer to finalize both required Archify diagrams and then render the wiki:
 
 ```sh
 python3 <skill-directory>/scripts/render_wiki.py baseline-review.json --output <review-directory>/baseline
 ```
 
-Use Archify for source-backed architecture and the appropriate sequence or waterfall views in the baseline and updated review. Link the delivered diagram from the wiki. The portable renderer can display the frozen evidence itself offline; its availability does not waive the optimizer's Archify prerequisite. Do not invent execution order or measured durations. If diagram delivery is blocked by the host, report the incomplete artifact.
+The renderer rejects missing candidates, mismatched revisions, missing citations, failed Archify gates, or stale diagrams. It embeds the delivered figures in the overview and component pages and archives their provenance. Apply the [Performance Wiki visual theme](references/visual-theme.md) to every edition and component page. Keep timing-category colours distinct from before/after series colours; preserve native Archify diagrams. If using an existing project wiki builder, it must enforce the same architecture/sequence and visual requirements, embed both figures and verify their source-bound artifacts; otherwise use the bundled renderer. Add a waterfall when actual interval evidence supports one. If diagram delivery is blocked by the host, report the incomplete artifact; never substitute a text-only or generic diagram for a real review.
 
 ## 2. Discuss and allocate budgets
 
@@ -66,7 +68,7 @@ Use [round record](assets/optimization-round.md). Reprofile after accepted chang
 
 ## 4. Publish the review locally, not externally
 
-For verified changes, generate a new **side-by-side comparison wiki** from the preserved baseline and retained implementation. Group related cases in collapsible matrices; each timed functional cell shows mean trial total, percent of that case's full elapsed wall, pooled time per unit and timing ownership. Pair before/after within each comparable case; report absolute and percentage changes separately from wall ratios. Include version/measurement conditions, actual end-to-end and per-block values in consistent units, correctness evidence, target gap, retained/reverted interventions and limitations. Match component pages to the exact capture used by the overview. Keep historical and controlled comparisons distinct; never present missing measurements as zero.
+For verified changes, generate a new **side-by-side comparison wiki** from the preserved baseline and retained implementation. Supply independent architecture and execution-sequence candidates for both captures, and for every additional case, pinned to the corresponding source snapshots. Preserve the original baseline edition; compare against the updated retained source, not the current checkout indiscriminately. Group related cases in collapsible matrices; each timed functional cell shows mean trial total, percent of that case's full elapsed wall, pooled time per unit and timing ownership. Pair before/after within each comparable case; report absolute and percentage changes separately from wall ratios. Include version/measurement conditions, actual end-to-end and per-block values in consistent units, correctness evidence, target gap, retained/reverted interventions and limitations. Match component pages to the exact capture used by the overview. Keep historical and controlled comparisons distinct; never present missing measurements as zero.
 
 ```sh
 python3 <skill-directory>/scripts/render_wiki.py comparison-review.json --output <review-directory>/round-001

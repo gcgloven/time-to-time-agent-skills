@@ -126,11 +126,32 @@ in collapsible before/after panels, with linked individual case and component
 pages. The [unit-selection matrix](references/performance-accounting.md#numerical-reporting-standard)
 defines when to use ns, µs, ms, seconds, minutes or hours.
 
-Use the existing project report builder if appropriate, or use the bundled
-offline renderer (Python 3.10+, standard library only). It renders
-Archify-linked evidence as static HTML for viewing without installed skills;
-as a standalone utility it can render examples without running the optimizer.
-From this skill folder:
+All editions and component pages share the [standard visual theme](references/visual-theme.md):
+light by default, a persistent light/dark toggle, navy navigation,
+and fixed functional timing bars (blue inline, orange waiting, striped blue
+overlap, purple known disjoint subtotal). Grey/blue comparison-series
+colours are independent of the timing categories. Nested/inclusive timings
+retain explicit non-additive scope labels. The renderer embeds one shared
+CSS and theme-control implementation in each offline page.
+
+**Archify is a build-time requirement for real reviews**, including static
+source-only reviews. The bundled renderer uses Archify's native `finalize`
+command to generate source-cited architecture and execution sequence diagrams
+for each baseline and treatment capture before writing any wiki pages.
+Overview and component pages embed the diagrams; comparisons show the
+corresponding before/after diagrams. The renderer retains native candidates,
+delivery receipts and a hashed figure manifest. Missing or stale figures
+fail `--check`. Browsing and checking an archived edition can be done offline.
+
+See the [required figure input contract](references/wiki-standard.md#required-archify-figures).
+Use the existing project builder only if it enforces the same requirements.
+The Python renderer uses the standard library; real builds also require
+Archify, Node and an available Chrome/Chromium for its browser-check gate.
+For a nonstandard Archify installation, set `ARCHIFY_BIN` to its `bin/archify.mjs`.
+
+The following bundled examples explicitly set `figure_policy: "illustrative-only"`
+because their source and timing data are fictional. That policy is rejected
+for measured or static real reviews. From this skill folder:
 
 ```sh
 python3 scripts/render_wiki.py examples/catalog-matrix-baseline.json --output /tmp/hero-review/baseline
@@ -139,6 +160,8 @@ python3 scripts/render_wiki.py examples/catalog-matrix-comparison.json --output 
 ```
 
 Open the generated `index.html` files and use the functional block links.
+Try the light/dark toggle, expand the buffered-output comparison panel, and
+open its component pages to inspect the timing legend and matching cells.
 The examples use **fictional timings and source excerpts**; they are not
 benchmark results. The simpler `catalog-baseline.json` and
 `catalog-comparison.json` demonstrate an explicit millisecond override.
@@ -150,6 +173,24 @@ Run the renderer's tests with:
 
 ```sh
 python3 -B -m unittest discover -s tests -v
+```
+
+With Archify, Node, Git and Chrome available, also exercise the real
+two-revision diagram generation and verification integration test:
+
+```sh
+HERO_ARCHIFY_INTEGRATION=1 python3 -B -m unittest discover -s tests -p test_archify_figures.py -v
+```
+
+The optional browser smoke test requires Node, Playwright Core and a
+locally available Chrome/Chromium. It generates fictional reports in a
+temporary directory and checks both themes, timing colours, navigation,
+and desktop/mobile layouts:
+
+```sh
+HERO_PLAYWRIGHT_MODULE=/path/to/playwright-core \
+HERO_CHROME_BIN=/path/to/chrome \
+node tests/test_theme_browser.cjs
 ```
 
 ## Public package boundary

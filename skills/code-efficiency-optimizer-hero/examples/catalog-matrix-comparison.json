@@ -1,4 +1,5 @@
 {
+  "figure_policy": "illustrative-only",
   "title": "Catalog import · four-case functional matrix",
   "work_unit": "batch",
   "target_ms_per_unit": 5.0,

@@ -5,7 +5,7 @@
       "repository": "tt-a1i/archify",
       "ref": "main",
       "path": "archify",
-      "required_files": ["SKILL.md", "bin/archify.mjs", "schemas/architecture.schema.json"],
+      "required_files": ["SKILL.md", "bin/archify.mjs", "schemas/architecture.schema.json", "schemas/sequence.schema.json", "schemas/common.schema.json"],
       "purpose": "Source-backed architecture, sequence, and timing diagrams"
     },
     {

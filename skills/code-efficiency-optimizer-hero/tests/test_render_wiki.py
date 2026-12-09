@@ -58,7 +58,7 @@ class AccountingTests(unittest.TestCase):
         result = wiki.pool(review["baseline"])
         self.assertNotIn("prepare", result["stage"])
         page = wiki.build(review)["components/prepare.html"]
-        self.assertIn('class="big">—', page)
+        self.assertIn('class="stage-cell">—<small>Timing unavailable', page)
         self.assertGreater(result["residual"], 4)
 
     def test_arithmetic_roundoff_does_not_create_residual_work(self):
@@ -148,14 +148,54 @@ class ComparisonTests(unittest.TestCase):
         data = fixture()
         base = data["baseline"]
         base.update(evidence_kind="static", runs=[], metrics=[])
-        files = wiki.build(data)
+        # Exercise the numerical/presentation unit without publishing a real edition.
+        summaries = [wiki.pool(base)]
+        files = {"index.html": wiki.overview(data, summaries),
+                 "components/prepare.html": wiki.component(data, summaries, "prepare")}
         self.assertIn("Static only — no measured timings", files["index.html"])
         self.assertIn("No measured performance available.", files["index.html"])
         self.assertIn("No normal timed runs supplied.", files["index.html"])
-        self.assertIn('class="big">—', files["components/prepare.html"])
+        self.assertIn('class="stage-cell">—<small>Timing unavailable', files["components/prepare.html"])
 
 
 class CaseMatrixTests(unittest.TestCase):
+    def test_timing_categories_and_subtotal_have_distinct_semantics(self):
+        data = fixture()
+        capture = data["baseline"]
+        result = wiki.pool(capture)
+        blocks = wiki.blocks_by_id(capture)
+        inline = wiki.stage_cell(data, capture, result, blocks["prepare"])
+        nested = wiki.stage_cell(data, capture, result, blocks["parse"])
+        wait = wiki.stage_cell(data, capture, result, blocks["complete"])
+        parallel = wiki.stage_cell(data, capture, result, blocks["writer-work"])
+        subtotal = wiki.elapsed_cell(data, result, "exclusive")
+        self.assertIn('class="stage-bar"', inline)
+        self.assertIn('class="stage-bar"', nested)
+        self.assertIn("nested / inclusive · non-additive · inside", nested)
+        self.assertNotIn("stage-bar-subtotal", nested)
+        self.assertIn("stage-bar-wait", wait)
+        self.assertIn("stage-bar-parallel", parallel)
+        self.assertIn("stage-bar-subtotal", subtotal)
+        self.assertIn("non-additive", subtotal)
+        self.assertNotIn("stage-bar", wiki.elapsed_cell(data, result, "wall"))
+        self.assertNotIn("stage-bar", wiki.elapsed_cell(data, result, "residual"))
+        self.assertAlmostEqual(result["exclusive"] + result["residual"], result["wall"])
+
+    def test_overview_and_component_share_timing_cell_and_theme(self):
+        data = fixture("matrix-comparison")
+        files = wiki.build(data)
+        capture = data["baseline"]
+        value = wiki.stage_cell(data, capture, wiki.pool(capture), wiki.blocks_by_id(capture)["prepare"])
+        self.assertIn(value, files["index.html"])
+        self.assertIn(value, files["components/prepare.html"])
+        for name, page in files.items():
+            if name.endswith(".html"):
+                self.assertIn(f"<style>{wiki.CSS}</style>", page)
+                self.assertIn('id="theme-toggle"', page)
+                self.assertIn("Functional timing legend", page)
+        self.assertIn('class="series-bar series-before"', files["index.html"])
+        self.assertIn('class="series-bar series-after"', files["components/prepare.html"])
+
     def test_default_microseconds_total_share_and_per_unit(self):
         data = fixture()
         del data["display_unit"]
@@ -189,9 +229,9 @@ class CaseMatrixTests(unittest.TestCase):
         self.assertIn("vs before:", inline)
         self.assertIn('<details class="panel case-panel"><summary>Buffered output', page)
         self.assertIn("125.0%", page)
-        self.assertIn("fill overlap", page)
+        self.assertIn('class="stage-bar stage-bar-parallel"', page)
         self.assertIn("Explicit blocking", page)
-        self.assertIn("fill wait", page)
+        self.assertIn('class="stage-bar stage-bar-wait"', page)
         self.assertIn("Total elapsed wall", inline)
         self.assertIn("cases/large-buffered/index.html", files)
 
@@ -209,6 +249,16 @@ class CaseMatrixTests(unittest.TestCase):
 
 
 class ArtifactTests(unittest.TestCase):
+    def test_real_review_requires_archify_before_writing(self):
+        data = fixture()
+        data["baseline"]["evidence_kind"] = "measured"
+        data.pop("figure_policy", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "edition"
+            with self.assertRaisesRegex(ValueError, "Archify"):
+                wiki.write_review(data, target)
+            self.assertFalse(target.exists())
+
     def test_baseline_is_preserved_and_component_staleness_detected(self):
         baseline, comparison = fixture(), fixture("comparison")
         with tempfile.TemporaryDirectory() as tmp:

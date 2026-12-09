@@ -86,13 +86,17 @@ case-specific timing conditions and source identity on the linked case pages.
 Different workloads/configurations may sit side by side descriptively; they
 are not causal before/after experiments unless paired and comparable.
 
-Use a text-backed visual legend: solid teal for exclusive elapsed intervals,
-amber for explicit blocking, gray for nested work, and stripes for concurrent
-work. All ratios use the displayed case's own elapsed denominator. Gray and
-striped intervals are non-additive; stripes may exceed 100% of elapsed wall
-and their visual bars are capped. Use — for unavailable or unmatched timers,
-not a fabricated zero. A percentage of case wall is not a percentage
-improvement; keep these separate.
+Apply the shared [Performance Wiki visual theme](visual-theme.md) to all
+overview, case and component pages. Use the fixed functional timing colours
+and visible legend: blue for inline computation, orange for blocking,
+striped blue for concurrent work, purple for known measured-stage subtotals.
+Nested/inclusive timers keep their actual timing type and name the enclosing
+scope; they are not automatically subtotals. All ratios use the displayed
+case's own elapsed denominator. Nested, overlapping and subtotal values
+are non-additive; overlaps may exceed 100% and their bars are capped. Use —
+for unavailable or unmatched timers, not a fabricated zero. A percentage
+of case wall is not a percentage improvement. Before/after series use a
+separate grey/blue palette.
 
 ## Edition 2: side-by-side comparison
 
@@ -125,18 +129,90 @@ parent. Never mix instrumented profile time into a normal-run wall total.
 
 ## Delivery standard
 
-Use the project's existing report generator if it fulfills the above. The
-bundled renderer is a standard-library offline report viewer/generator. Use
-Archify for the required source-backed diagram artifacts and link their
-delivered HTML from the review. Use native links and disclosures for detail
-pages and code snippets. Keep images/styles/assets local; the rendered report
-does not require installed skills or a network connection to read.
+Use the project's existing report generator only if it enforces the same
+requirements, or use the bundled renderer. Both source-backed Archify
+architecture and sequence diagrams are required for every real capture,
+including static reviews and each case in a comparison. The builder finalizes
+the figures before publishing any pages, embeds them in the overview and
+in each component's capture-specific context, and provides full-view links.
+Keep images/styles/assets local; the rendered report does not require
+installed skills or a network connection to read.
 
 Verify numerics against the saved capture, check required links and code
 references against the intended source, and regenerate the overview and all
 component pages together. Use the renderer's `--check` for freshness if using
 it. Inspect the rendered page when available. Do not imply a visual check that
 was not performed.
+
+## Required Archify figures
+
+Supply the following fields in **each** baseline and treatment capture:
+
+| Field | Meaning |
+| --- | --- |
+| `source_revision` | Full 40-character lowercase Git revision of the exact reviewed source snapshot. |
+| `archify.repo_root` | Path to the Git repository containing that revision, resolved from the command's working directory (prefer an absolute path). |
+| `archify.architecture` | Complete native Archify architecture JSON candidate. |
+| `archify.sequence` | Complete native Archify sequence JSON candidate showing one actual completed unit of work. |
+
+The candidates are inline JSON objects, not pre-rendered URLs. Author them
+using the installed Archify skill's repository-backed instructions and its
+architecture, sequence and common schemas. Each candidate's
+`meta.repository.revision` must equal the capture's `source_revision`;
+use the actual credential-free repository URL and appropriate link mode.
+Every non-external component/participant needs source citations with
+repository-relative `path`, `line`, and optional `end_line`. Trace
+relationships and messages from real call sites, not timer rankings or
+the unordered functional block list. Use the capture's source evidence to
+explain branches and waiting/completion semantics. A sequence's graphical
+coordinates are not measured durations.
+
+If a capture includes dirty changes, preserve the exact reviewed bytes in
+an isolated committed evidence snapshot (e.g. a separate disposable Git
+repository). Use that snapshot's actual revision and repository identity
+in the review and both candidates. Never mutate the target repository's
+history or attribute dirty bytes to its unchanged HEAD. Before an
+optimization, retain the baseline candidates and snapshot; after the
+intervention, author candidates for the retained implementation. The same
+revision may be available in the same Git object database; do not use the
+current working tree as evidence for an older capture.
+
+The renderer invokes `node <ARCHIFY_BIN> finalize <type> ... --repo-root ...`
+for both candidates with their quality profile (showcase by default). It
+requires successful validation, delivery, strict provenance check and
+browser-check. Missing dependencies or any failed gate stop the build;
+repair the candidate or environment, rather than replacing it with a
+non-Archify image. No text-only mode exists for real reviews.
+
+Each edition (including each matrix child) contains:
+
+```text
+figure-manifest.json
+figures/
+  baseline/
+    architecture.json
+    architecture.html
+    architecture.delivery.json
+    architecture.finalize-summary.json
+    sequence.json
+    sequence.html
+    sequence.delivery.json
+    sequence.finalize-summary.json
+  treatment/                  # comparison only, same files for after
+```
+
+The manifest binds each figure to its capture hash, source revision, native
+candidate, Archify receipt and HTML bytes. `--check` verifies these archived
+files and exact hashes, plus every generated page, without rerunning Archify
+or rereading a changed checkout. A missing or stale figure fails the check.
+For a new capture or a changed candidate, use a new edition directory.
+The archived receipts retain the original build paths; they are evidence
+of that finalization, not live links to those temporary directories.
+
+Only the bundled fictional examples use the explicit top-level
+`figure_policy: "illustrative-only"`. It is rejected if any case contains
+a measured or static capture and never serves as a fallback for a failed
+real build. The default policy is `required`.
 
 ## Portable renderer input
 
@@ -155,6 +231,7 @@ as illustrative.
 | `comparison` | Required with treatment: `status` = `matched`, `historical`, or `unassessed`; `reason`; optional `baseline_href` relative to the comparison index; optional `decisions` list. |
 | `next_steps` | Optional list of review questions or proposed next interventions. |
 | `primary_case`, `cases` | Optional multi-case layout; see below. The main baseline/treatment is the primary case. |
+| `figure_policy` | Default `required`; `illustrative-only` is reserved for fictional examples. |
 
 A capture:
 
@@ -185,7 +262,9 @@ A capture:
   and `notes`. Supply real source evidence for a real review.
 - Optional `flow`: a list of `{"from": "read", "to": "parse",
   "label": "input records"}` relationships grounded in code;
-  `diagrams`: list of `label` and `href` values.
+  `diagrams`: optional supplemental list of `label` and `href` values,
+  not a replacement for required native candidates.
+- `source_revision` and `archify`: the [required figure inputs](#required-archify-figures).
 - Optional `metrics`: list of `id`, `label`, `value`, `unit`,
   and `definition` for separately measured quantities, including latency
   distributions or resource use. The report compares values only when id,
